@@ -69,6 +69,7 @@ export interface FirebaseConfigModule {
   listVaultIdsInFirestore: () => Promise<{
     ok: boolean;
     ids: string[];
+    empty: boolean;
     code?: string;
     error?: string;
   }>;

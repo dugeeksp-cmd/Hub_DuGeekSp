@@ -58,15 +58,22 @@ function translateVaultFirestoreError(err: unknown): string {
     err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
       ? err.code.toLowerCase()
       : '';
-  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const msg =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === 'object' && 'error' in err && typeof err.error === 'string'
+        ? err.error
+        : err && typeof err === 'object' && 'message' in err && typeof err.message === 'string'
+          ? err.message
+          : String(err ?? '');
 
   if (code.includes('permission-denied') || msg.toLowerCase().includes('permission-denied')) {
-    return "Permissão negada no Cloud Firestore para 'cofres'. Libere as regras da coleção 'cofres' no Console do Firebase.";
+    return "Erro de Permissão (permission-denied): As regras do Cloud Firestore no projeto 'hub-dugeeksp' estão bloqueando a coleção 'cofres'. Libere as regras na aba Firestore > Regras.";
   }
   if (code.includes('unavailable') || msg.toLowerCase().includes('the client is offline')) {
-    return 'Firestore indisponível ou navegador offline. Verifique sua conexão.';
+    return 'Firestore indisponível ou navegador offline. Verifique sua conexão com a internet.';
   }
-  return msg || 'Erro ao acessar o cofre no Cloud Firestore.';
+  return code ? `Erro Firestore [${code}]: ${msg}` : msg || 'Erro ao acessar o cofre no Cloud Firestore.';
 }
 
 async function decryptCollectionRecords<T>(
@@ -169,14 +176,29 @@ export const VaultService = {
     return activeVaultName !== null && activeCryptoKey !== null;
   },
 
-  async listVaults(): Promise<{ ids: string[]; error?: string }> {
+  async listVaults(): Promise<{
+    ok: boolean;
+    ids: string[];
+    empty: boolean;
+    code?: string;
+    error?: string;
+  }> {
     const bridge = await loadFirebaseBridge();
     if (!bridge || typeof bridge.listVaultIdsInFirestore !== 'function') {
-      return { ids: [DEFAULT_VAULT_NAME], error: 'Módulo Firebase indisponível.' };
+      return {
+        ok: false,
+        ids: [],
+        empty: true,
+        code: 'bridge-unavailable',
+        error: 'Módulo ./firebase-config.js indisponível.',
+      };
     }
     const res = await bridge.listVaultIdsInFirestore();
     return {
+      ok: res.ok,
       ids: res.ids,
+      empty: res.empty ?? res.ids.length === 0,
+      code: res.code,
       error: res.ok ? undefined : translateVaultFirestoreError(res),
     };
   },

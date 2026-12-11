@@ -7,7 +7,7 @@ interface BrandLogoProps {
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
-  logoPath = '/src/assets/images/dugeeksp_logo_1794973509017.jpg',
+  logoPath = './src/assets/images/dugeeksp_logo_1794973509017.jpg',
   compact = false,
   centered = false,
 }) => {

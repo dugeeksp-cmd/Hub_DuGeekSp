@@ -74,9 +74,11 @@ export const FirestoreStatusBanner: React.FC<FirestoreStatusBannerProps> = ({
     void runDiagnostic();
   }, [runDiagnostic]);
 
+  const hasWriteFailure = Boolean(lastResult && !lastResult.ok);
+
   const effectiveState: ConnectionState = testingNow
     ? 'checking'
-    : syncStatus.state === 'offline' || (lastResult && !lastResult.ok && syncStatus.state !== 'online')
+    : syncStatus.state === 'offline' || hasWriteFailure
       ? 'offline'
       : syncStatus.state === 'online'
         ? 'online'
@@ -103,8 +105,10 @@ export const FirestoreStatusBanner: React.FC<FirestoreStatusBannerProps> = ({
       ? `${syncStatus.detail}${lastResult?.checkedAt ? ` • Último teste: ${lastResult.checkedAt}` : ''}`
       : effectiveState === 'offline'
         ? formatFriendlyFirestoreDiagnostic(
-            syncStatus.code || lastResult?.code,
-            syncStatus.message || lastResult?.message || syncStatus.detail
+            lastResult && !lastResult.ok ? lastResult.code : syncStatus.code,
+            lastResult && !lastResult.ok
+              ? lastResult.message
+              : syncStatus.message || syncStatus.detail
           )
         : syncStatus.detail || 'Validando gravação e leitura em tempo real no projeto hub-dugeeksp...';
 

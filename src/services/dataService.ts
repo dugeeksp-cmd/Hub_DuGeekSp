@@ -127,13 +127,14 @@ function normalizeHubState(raw: Partial<HubStatePayload> | null | undefined): Hu
   const normalizedProjects: AiStudioProject[] = rawProjects.map((proj) => {
     const def = defaultById.get(proj.id);
 
-    // Atualiza automaticamente o perfil do Hub Mãe caso ainda esteja com valores placeholder antigos
+    // Atualiza automaticamente o perfil do Hub Mãe caso ainda esteja com valores antigos ou placeholder
     if (
       proj.id === HUB_MOTHER_PROJECT_ID &&
       def &&
       (!proj.secrets?.ftpUsername ||
         proj.secrets.ftpUsername.includes('hub-central-dugeeksp.dugeeksp.com.br') ||
-        proj.secrets.firebaseConfig.includes('AIzaSyExemplo'))
+        proj.secrets.firebaseConfig.includes('AIzaSyExemplo') ||
+        proj.secrets.firebaseConfig.includes('6e32a08f0f49234d6a202c'))
     ) {
       return def;
     }

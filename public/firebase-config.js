@@ -29,7 +29,7 @@ export const firebaseConfig = {
   projectId: 'hub-dugeeksp',
   storageBucket: 'hub-dugeeksp.firebasestorage.app',
   messagingSenderId: '917956200261',
-  appId: '1:917956200261:web:6e32a08f0f49234d6a202c',
+  appId: '1:917956200261:web:9e3daa5efd58c8a16a202c',
 };
 
 // Instância única inicializada e exportada para todo o Hub DuGeekSP
@@ -390,13 +390,16 @@ export async function listVaultIdsInFirestore() {
         ids.push(d.id);
       }
     });
-    if (!ids.includes('cofre_raiz')) {
-      ids.unshift('cofre_raiz');
-    }
-    return { ok: true, ids };
+    ids.sort((a, b) => {
+      if (a === 'cofre_raiz') return -1;
+      if (b === 'cofre_raiz') return 1;
+      return a.localeCompare(b, 'pt-BR');
+    });
+    return { ok: true, ids, empty: ids.length === 0 };
   } catch (error) {
     const info = handleFirestoreError(error, OperationType.LIST, VAULTS_COLLECTION);
-    return { ok: false, ids: ['cofre_raiz'], code: info.code, error: info.error };
+    console.error(`Erro ao consultar coleção '${VAULTS_COLLECTION}' [${info.code}]:`, info.error);
+    return { ok: false, ids: [], empty: true, code: info.code, error: info.error };
   }
 }
 

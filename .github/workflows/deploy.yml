@@ -1,4 +1,4 @@
-name: Deploy Hub Central DuGeekSP via FTP
+name: Deploy Duplo — FTP ValueHost + GitHub Pages
 
 on:
   push:
@@ -7,7 +7,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-deploy:
+  # Job 1 — Deploy via FTP para o Servidor (ValueHost)
+  deploy-ftp:
+    name: Deploy via FTP (ValueHost)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,14 +29,66 @@ jobs:
             npm install
           fi
 
-      - name: Gerar build estático (dist/)
+      - name: Gerar build estático com caminhos relativos (dist/)
         run: npm run build
 
-      - name: Publicar pasta dist/ no servidor FTP
+      - name: Enviar arquivos compilados via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./dist/
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: ./dist/
+          timeout: 60000
+          exclude: |
+            **/.git*
+            **/.github/**
+            **/README.md
+
+  # Job 2 — Publicação Automática no GitHub Pages (Preview / Esboço)
+  deploy-pages:
+    name: Publicar Preview no GitHub Pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependências
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Gerar build estático com caminhos relativos (dist/)
+        run: npm run build
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar artefato do build (./dist) para Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
