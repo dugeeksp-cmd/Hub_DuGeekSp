@@ -11,6 +11,7 @@ import {
   signOut,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js';
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -19,8 +20,11 @@ import {
   getDocs,
   getFirestore,
   onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
+  updateDoc,
 } from 'https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js';
 
 export const firebaseConfig = {
@@ -29,7 +33,7 @@ export const firebaseConfig = {
   projectId: 'hub-dugeeksp',
   storageBucket: 'hub-dugeeksp.firebasestorage.app',
   messagingSenderId: '917956200261',
-  appId: '1:917956200261:web:9e3daa5efd58c8a16a202c',
+  appId: '1:917956200261:web:6e32a08f0f49234d6a202c',
 };
 
 // Instância única inicializada e exportada para todo o Hub DuGeekSP
@@ -43,6 +47,7 @@ export const VAULTS_COLLECTION = 'cofres';
 export const UTILITIES_SITES_COLLECTION = 'utilitarios_sites';
 export const UTILITIES_CATEGORIES_COLLECTION = 'utilitarios_categorias';
 export const UTILITIES_NOTES_COLLECTION = 'utilitarios_notas';
+export const UTILITIES_AGENTS_COLLECTION = 'utilitarios_agentes';
 
 const OperationType = {
   CREATE: 'create',

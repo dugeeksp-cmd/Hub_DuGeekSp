@@ -63,13 +63,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
       <div className="min-w-0 flex flex-col">
         <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-[#0f172a] truncate leading-tight">
-          Hub Central <span className="text-[#1d4ed8]">DuGeekSP</span>
+          Hub Central <span className="text-[#2563eb]">DuGeekSP</span>
         </span>
-        {!compact && (
-          <span className="font-mono text-[10px] font-semibold tracking-wider text-[#64748b] uppercase truncate">
-            Estratégia, Design &amp; Desenvolvimento
-          </span>
-        )}
+        <span
+          className={`font-mono ${
+            compact ? 'text-[9.5px] hidden sm:block' : 'text-[10px]'
+          } font-semibold tracking-wider text-[#64748b] uppercase truncate`}
+        >
+          Estratégia, Design &amp; Desenvolvimento
+        </span>
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ export const HUB_MOTHER_FIREBASE_CONFIG_TEXT = `{
   "projectId": "hub-dugeeksp",
   "storageBucket": "hub-dugeeksp.firebasestorage.app",
   "messagingSenderId": "917956200261",
-  "appId": "1:917956200261:web:9e3daa5efd58c8a16a202c"
+  "appId": "1:917956200261:web:6e32a08f0f49234d6a202c"
 }`;
 
 export const DEFAULT_CATEGORIES: ProjectCategory[] = [
@@ -197,7 +197,7 @@ export const DEFAULT_AI_STUDIO_PROJECTS: AiStudioProject[] = [
     categoryId: 'cat_familia',
     pathSlug: '/master/hub-central-dugeeksp',
     description: 'Hub Mãe oficial — gerenciamento unificado de projetos, manuais, domínios e cofre técnico.',
-    updatedLabel: 'v.1 · Em foco agora',
+    updatedLabel: 'v.2 · Em foco agora',
     status: 'Ativo',
     inDevelopmentNow: true,
     iconKey: 'hub',
@@ -232,7 +232,7 @@ export const DEFAULT_AI_STUDIO_PROJECTS: AiStudioProject[] = [
       ftpPassword: 'yA8H4BJdJs9KeqLbCcXN',
       ftpServerDir: './public_html/master/',
       firebaseConfig: HUB_MOTHER_FIREBASE_CONFIG_TEXT,
-      notes: 'Hub Central DuGeekSP (Hub Mãe) v.1 conectado ao Cloud Firestore (hub-dugeeksp). Caso publique na raiz do domínio principal, ajuste FTP_SERVER_DIR para ./public_html/.',
+      notes: 'Hub Central DuGeekSP (Hub Mãe) v.2 conectado ao Cloud Firestore (hub-dugeeksp). Caso publique na raiz do domínio principal, ajuste FTP_SERVER_DIR para ./public_html/.',
     },
   },
   {

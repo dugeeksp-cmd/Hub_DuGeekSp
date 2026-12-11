@@ -135,7 +135,7 @@ function normalizeHubState(raw: Partial<HubStatePayload> | null | undefined): Hu
       (!proj.secrets?.ftpUsername ||
         proj.secrets.ftpUsername.includes('hub-central-dugeeksp.dugeeksp.com.br') ||
         proj.secrets.firebaseConfig.includes('AIzaSyExemplo') ||
-        proj.secrets.firebaseConfig.includes('6e32a08f0f49234d6a202c'))
+        proj.secrets.firebaseConfig.includes('9e3daa5efd58c8a16a202c'))
     ) {
       return def;
     }

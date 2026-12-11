@@ -26,11 +26,12 @@ const DEFAULT_CATEGORY_NAMES = [
 ];
 
 const DEFAULT_PASSWORD_TYPE_NAMES = [
-  'E-mail',
-  'Usuário FTP / Domínio',
-  'GitHub Secret',
-  'Chave de API / Firestore',
-  'Login Geral',
+  'Senhas de Sites & Sistemas',
+  'Senhas de E-mail',
+  'Usuários FTP & Hospedagem',
+  'Secrets do GitHub',
+  'Chaves de API & Firebase',
+  'Bancos, PINs & Documentos',
 ];
 
 export type VaultUnlockResult =

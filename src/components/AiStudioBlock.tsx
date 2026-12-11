@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Briefcase,
   Cake,
@@ -73,6 +73,13 @@ const CATEGORY_COLOR_OPTIONS: { key: CategoryColorKey; label: string; dotClass: 
   { key: 'slate', label: 'Grafite', dotClass: 'bg-[#475569]' },
 ];
 
+function getCategoryPrefixEmoji(cat: ProjectCategory): string {
+  if (cat.id === 'cat_profissional') return '💼';
+  if (cat.id === 'cat_familia') return '👨‍👩‍👧‍👦';
+  if (cat.id === 'cat_lab_ia') return '🧪';
+  return '📁';
+}
+
 function renderCategoryIcon(iconKey: string) {
   const cls = 'w-4 h-4 shrink-0';
   switch (iconKey) {
@@ -143,9 +150,8 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
   onDeleteProject,
   onNotify,
 }) => {
-  // Central de Projetos inicia recolhida em formato sanfona; nenhuma categoria aberta por padrão
-  const [isSectionOpen, setIsSectionOpen] = useState(false);
-  const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
+  // Todas as barras de sanfona iniciam recolhidas por padrão
+  const [expandedBarId, setExpandedBarId] = useState<string | null>(null);
   const [internalModalProjectId, setInternalModalProjectId] = useState<string | null>(null);
 
   const modalProjectId =
@@ -157,8 +163,6 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
       setInternalModalProjectId(id);
     }
   };
-
-  const categoriesAreaRef = useRef<HTMLDivElement | null>(null);
 
   // Criador de Nova Categoria
   const [showNewCatForm, setShowNewCatForm] = useState(false);
@@ -176,26 +180,6 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
   const [newProjUrl, setNewProjUrl] = useState('https://');
   const [newProjAdminUrl, setNewProjAdminUrl] = useState('');
 
-  // Comportamento de sanfona inteligente: clicar fora da área da categoria recolhe automaticamente
-  useEffect(() => {
-    if (!expandedCategoryId || modalProjectId !== null) return;
-
-    const handleOutsidePointer = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null;
-      if (!target || !categoriesAreaRef.current) return;
-      if (!categoriesAreaRef.current.contains(target)) {
-        setExpandedCategoryId(null);
-      }
-    };
-
-    document.addEventListener('mousedown', handleOutsidePointer);
-    document.addEventListener('touchstart', handleOutsidePointer);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsidePointer);
-      document.removeEventListener('touchstart', handleOutsidePointer);
-    };
-  }, [expandedCategoryId, modalProjectId]);
-
   const modalProject = useMemo(
     () => projects.find((p) => p.id === modalProjectId) || null,
     [projects, modalProjectId]
@@ -205,16 +189,6 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
     () => projects.filter((p) => p.inDevelopmentNow),
     [projects]
   );
-
-  const expandedCategory = useMemo(
-    () => categories.find((c) => c.id === expandedCategoryId) || null,
-    [categories, expandedCategoryId]
-  );
-
-  const expandedCategoryProjects = useMemo(() => {
-    if (!expandedCategory) return [];
-    return projects.filter((p) => p.categoryId === expandedCategory.id);
-  }, [projects, expandedCategory]);
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,7 +208,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
     setNewCatIcon('folder');
     setNewCatColor('violet');
     setShowNewCatForm(false);
-    setExpandedCategoryId(created.id);
+    setExpandedBarId(created.id);
     onNotify(`Categoria "${created.name}" criada!`);
   };
 
@@ -244,8 +218,8 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
       return;
     }
     await onDeleteCategory(cat.id);
-    if (expandedCategoryId === cat.id) {
-      setExpandedCategoryId(null);
+    if (expandedBarId === cat.id) {
+      setExpandedBarId(null);
     }
     setConfirmDeleteCatId(null);
     onNotify(`Categoria "${cat.name}" removida. Projetos movidos para a camada padrão.`);
@@ -302,27 +276,27 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
         key={proj.id}
         type="button"
         onClick={() => setModalProjectId(proj.id)}
-        className={`tactile w-full h-full text-left rounded-[16px] border-[1.5px] p-3 sm:p-3.5 flex flex-col justify-between gap-2 cursor-pointer shadow-[0_2px_10px_rgba(15,23,42,0.03)] ${
+        className={`tactile w-full h-full text-left rounded-[14px] border-[1.5px] p-3 flex flex-col justify-between gap-2 cursor-pointer shadow-[0_2px_10px_rgba(15,23,42,0.03)] ${
           highlightMode
-            ? 'border-[#fde68a] bg-[#fffbeb]/70 hover:border-[#d97706] hover:bg-[#fffbeb]'
-            : 'border-[#dde5f0] bg-[#ffffff] hover:border-[#1d4ed8] hover:bg-[#eff6ff]/45'
+            ? 'border-[#fde68a] bg-[#fffbeb]/70 hover:border-[#d97706]'
+            : 'border-[#dde5f0] bg-white hover:border-[#2563eb]'
         }`}
       >
         <div className="flex items-start gap-2.5 w-full">
           <div
-            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-[11px] flex items-center justify-center shrink-0 border ${
+            className={`w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0 border ${
               highlightMode
                 ? 'bg-white border-[#fde68a] text-[#b45309]'
                 : isActive
-                ? 'bg-[#eff6ff] border-[#bfdbfe] text-[#1d4ed8]'
-                : 'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
+                  ? 'bg-[#eff6ff] border-[#bfdbfe] text-[#2563eb]'
+                  : 'bg-[#fffbeb] border-[#fde68a] text-[#b45309]'
             }`}
           >
             {renderProjectIcon(proj.iconKey)}
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="font-display text-[13.5px] sm:text-[15px] font-bold text-[#0f172a] leading-snug break-words">
+            <div className="font-display text-xs sm:text-sm font-bold text-[#0f172a] leading-snug break-words">
               {proj.name}
             </div>
             <div className="mt-0.5 font-mono text-[10.5px] font-medium text-[#64748b] truncate">
@@ -332,7 +306,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
         </div>
 
         <div className="flex items-center justify-between gap-1.5 pt-1.5 border-t border-[#eef2f8] w-full flex-wrap">
-          <span className="font-mono text-[10.5px] text-[#64748b] truncate">
+          <span className="font-mono text-[10px] text-[#64748b] truncate">
             {proj.updatedLabel}
           </span>
 
@@ -355,75 +329,55 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
 
   return (
     <>
-      <section
-        className={`qa-version-layer ${isSectionOpen ? 'is-open' : ''}`}
-        aria-labelledby="heading-aistudio"
-      >
-        {/* Cabeçalho Sanfona Recolhido por Padrão */}
-        <button
-          type="button"
-          onClick={() => setIsSectionOpen((prev) => !prev)}
-          aria-expanded={isSectionOpen}
-          className="qa-version-header accordion-trigger w-full"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] flex items-center justify-center shrink-0">
-              <Layers className="w-5 h-5" aria-hidden="true" />
+      <section className="panel-card space-y-3" aria-labelledby="heading-aistudio">
+        {/* Cabeçalho compacto da Central de Projetos DuGeekSP */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#dde5f0]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-[11px] bg-[#eff6ff] border border-[#bfdbfe] text-[#2563eb] flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2
                 id="heading-aistudio"
-                className="font-display text-base sm:text-lg font-bold text-[#0f172a] m-0 leading-snug"
+                className="font-display text-base sm:text-lg font-bold text-[#0f172a] m-0 leading-tight truncate"
               >
                 Central de Projetos DuGeekSP
               </h2>
-              <p className="text-xs sm:text-[13px] text-[#64748b] m-0 mt-0.5">
-                Projetos, categorias, perfil técnico e secrets · toque para expandir.
+              <p className="text-xs font-semibold text-[#64748b] m-0 mt-0.5 truncate">
+                Barras em sanfona recolhidas por padrão · clique para expandir
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="status-badge status-badge--master tabular-nums">
-              {projects.length} {projects.length === 1 ? 'projeto' : 'projetos'} · {activeFocusProjects.length} em foco
-            </span>
-            <span className="min-h-[40px] min-w-[40px] rounded-[10px] border border-[#dde5f0] bg-white flex items-center justify-center">
-              <ChevronDown className="w-5 h-5 text-[#334155] qa-chevron" />
-            </span>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setShowNewCatForm((v) => !v);
+                setShowNewProjForm(false);
+              }}
+              className="btn btn--secondary tactile min-h-[38px] px-3 text-xs"
+            >
+              <FolderPlus className="w-3.5 h-3.5 shrink-0 text-[#2563eb]" />
+              <span>+ Categoria</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowNewProjForm((v) => !v);
+                setShowNewCatForm(false);
+                if (!newProjCatId && categories[0]) {
+                  setNewProjCatId(categories[0].id);
+                }
+              }}
+              className="btn btn--primary tactile min-h-[38px] px-3 text-xs"
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>+ Novo Projeto</span>
+            </button>
           </div>
-        </button>
-
-        {isSectionOpen && (
-          <div className="p-4 sm:p-5 border-t border-[#dde5f0] bg-white space-y-4">
-            {/* Botões de Ação em 2 Colunas */}
-            <div className="grid grid-cols-2 gap-2.5 pb-3 border-b border-[#dde5f0]">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewCatForm((v) => !v);
-                  setShowNewProjForm(false);
-                }}
-                className="btn btn--primary btn--sm tactile min-h-[44px] w-full"
-              >
-                <FolderPlus className="w-4 h-4 shrink-0" />
-                <span>+ Nova Categoria</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewProjForm((v) => !v);
-                  setShowNewCatForm(false);
-                  if (!newProjCatId && categories[0]) {
-                    setNewProjCatId(categories[0].id);
-                  }
-                }}
-                className="btn btn--secondary btn--sm tactile min-h-[44px] w-full"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>+ Novo Projeto</span>
-              </button>
-            </div>
+        </div>
 
         {/* Formulário inline: + Nova Categoria */}
         {showNewCatForm && (
@@ -439,7 +393,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewCatForm(false)}
-                className="btn btn--secondary tactile min-h-[40px] min-w-[40px] px-2"
+                className="btn btn--secondary tactile min-h-[38px] min-w-[38px] px-2"
                 aria-label="Fechar formulário de categoria"
               >
                 <X className="w-4 h-4" />
@@ -489,9 +443,9 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
                     key={opt.key}
                     type="button"
                     onClick={() => setNewCatColor(opt.key)}
-                    className={`min-h-[40px] px-2 rounded-[9px] border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[38px] px-2 rounded-[9px] border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                       newCatColor === opt.key
-                        ? 'border-[#0f172a] bg-[#eef2f8] text-[#0f172a]'
+                        ? 'border-[#2563eb] bg-[#eff6ff] text-[#0f172a]'
                         : 'border-[#dde5f0] bg-white text-[#64748b]'
                     }`}
                   >
@@ -503,7 +457,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" className="btn btn--success tactile min-h-[44px] w-full sm:w-auto">
+              <button type="submit" className="btn btn--success tactile min-h-[42px] w-full sm:w-auto">
                 <FolderPlus className="w-4 h-4 shrink-0" />
                 <span>Criar Categoria</span>
               </button>
@@ -525,7 +479,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNewProjForm(false)}
-                className="btn btn--secondary tactile min-h-[40px] min-w-[40px] px-2"
+                className="btn btn--secondary tactile min-h-[38px] min-w-[38px] px-2"
                 aria-label="Fechar formulário de projeto"
               >
                 <X className="w-4 h-4" />
@@ -626,7 +580,7 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
             </div>
 
             <div className="flex justify-end">
-              <button type="submit" className="btn btn--success tactile min-h-[44px] w-full sm:w-auto">
+              <button type="submit" className="btn btn--success tactile min-h-[42px] w-full sm:w-auto">
                 <Plus className="w-4 h-4 shrink-0" />
                 <span>Criar e Abrir Perfil</span>
               </button>
@@ -634,149 +588,117 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
           </form>
         )}
 
-        {/* CAMADA 1 — Em Desenvolvimento Agora (Destaque Fixo no Topo) */}
-        <div className="rounded-[16px] border border-[#fde68a] bg-[#fffbeb]/45 p-3 sm:p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-[#d97706] shrink-0" aria-hidden="true" />
-              <h3 className="font-display text-sm sm:text-base font-bold text-[#92400e] m-0">
-                ⚡ Em Desenvolvimento Agora
-              </h3>
-            </div>
-            <span className="font-mono text-xs font-bold text-[#b45309] tabular-nums">
-              {activeFocusProjects.length} em foco
-            </span>
-          </div>
+        {/* Barras de Sanfona Compactas (Recolhidas por Padrão) */}
+        <div className="space-y-2">
+          {/* Barra 1: ⚡ Em Desenvolvimento Agora */}
+          <div className="rounded-[14px] border border-[#dde5f0] bg-[#f8fafc] overflow-hidden">
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedBarId((prev) => (prev === 'dev_now' ? null : 'dev_now'))
+              }
+              aria-expanded={expandedBarId === 'dev_now'}
+              className="w-full min-h-[52px] px-3.5 py-2.5 flex items-center justify-between gap-2 bg-transparent border-none text-left cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5 min-w-0 font-display text-sm font-bold text-[#0f172a]">
+                <span>⚡ Em Desenvolvimento Agora</span>
+                <span className="status-badge status-badge--dev font-mono tabular-nums">
+                  {activeFocusProjects.length}
+                </span>
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#64748b] shrink-0 transition-transform duration-200 ${
+                  expandedBarId === 'dev_now' ? 'rotate-180 text-[#d97706]' : ''
+                }`}
+              />
+            </button>
 
-          {activeFocusProjects.length === 0 ? (
-            <div className="rounded-[12px] border border-dashed border-[#fde68a] bg-white/80 p-3 text-xs font-semibold text-[#78350f]">
-              Nenhum projeto marcado em foco. Abra qualquer projeto e ative{' '}
-              <strong>⚡ Em Desenvolvimento Agora</strong> no cabeçalho.
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-              {activeFocusProjects.map((proj) => renderProjectCard(proj, true))}
-            </div>
-          )}
-        </div>
-
-        {/* CAMADA 2 — Categorias de Projetos em Botões-Sanfona (2 Colunas) */}
-        <div ref={categoriesAreaRef} className="space-y-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#0f172a] m-0">
-              Categorias de Projetos
-            </h3>
-            <span className="text-[11px] sm:text-xs font-semibold text-[#64748b]">
-              Toque para abrir · clique fora para recolher
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {categories.map((cat) => {
-              const count = projects.filter((p) => p.categoryId === cat.id).length;
-              const isOpen = expandedCategoryId === cat.id;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() =>
-                    setExpandedCategoryId((prev) => (prev === cat.id ? null : cat.id))
-                  }
-                  className={`tactile w-full text-left rounded-[16px] border-[1.5px] p-3 sm:p-3.5 min-h-[76px] flex items-center justify-between gap-2 cursor-pointer ${
-                    isOpen
-                      ? 'border-[#1d4ed8] bg-[#eff6ff] shadow-[0_6px_18px_rgba(29,78,216,0.12)]'
-                      : 'border-[#dde5f0] bg-[#eef2f8]/70 hover:border-[#1d4ed8] hover:bg-[#eff6ff]/60'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className={`cat-badge cat-badge--${cat.color} text-[11px] px-2 py-0.5`}>
-                        {renderCategoryIcon(cat.icon)}
-                        <span className="tabular-nums">{count}</span>
-                      </span>
-                    </div>
-                    <div className="font-display text-[13.5px] sm:text-[15px] font-bold text-[#0f172a] leading-snug break-words">
-                      {cat.name}
-                    </div>
-                    {cat.subtitle && (
-                      <div className="text-[11px] font-medium text-[#64748b] leading-tight">
-                        {cat.subtitle}
-                      </div>
-                    )}
+            {expandedBarId === 'dev_now' && (
+              <div className="p-3 border-t border-[#dde5f0] bg-white">
+                {activeFocusProjects.length === 0 ? (
+                  <div className="rounded-[12px] border border-dashed border-[#fde68a] bg-[#fffbeb]/50 p-4 text-center text-xs font-semibold text-[#78350f]">
+                    Nenhum projeto marcado em foco. Abra qualquer projeto e ative{' '}
+                    <strong>⚡ Em Desenvolvimento Agora</strong>.
                   </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {activeFocusProjects.map((proj) => renderProjectCard(proj, true))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
+          {/* Demais Barras: 💼 Clientes, 👨‍👩‍👧‍👦 Projetos Particulares, 🧪 Testes de IA & Laboratório (+ customizadas) */}
+          {categories.map((cat) => {
+            const catProjects = projects.filter((p) => p.categoryId === cat.id);
+            const isOpen = expandedBarId === cat.id;
+            const emoji = getCategoryPrefixEmoji(cat);
+
+            return (
+              <div
+                key={cat.id}
+                className="rounded-[14px] border border-[#dde5f0] bg-[#f8fafc] overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedBarId((prev) => (prev === cat.id ? null : cat.id))
+                  }
+                  aria-expanded={isOpen}
+                  className="w-full min-h-[52px] px-3.5 py-2.5 flex items-center justify-between gap-2 bg-transparent border-none text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0 font-display text-sm font-bold text-[#0f172a]">
+                    <span className="truncate">
+                      {emoji} {cat.name}
+                    </span>
+                    <span className={`cat-badge cat-badge--${cat.color} text-[11px] px-2 py-0.5 tabular-nums`}>
+                      {renderCategoryIcon(cat.icon)}
+                      <span>{catProjects.length}</span>
+                    </span>
+                  </span>
                   <ChevronDown
-                    className={`w-4 h-4 shrink-0 text-[#64748b] transition-transform ${
-                      isOpen ? 'rotate-180 text-[#1d4ed8]' : ''
+                    className={`w-4 h-4 text-[#64748b] shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[#2563eb]' : ''
                     }`}
                   />
                 </button>
-              );
-            })}
-          </div>
 
-          {/* Conteúdo Expandido da Categoria Selecionada (Sanfona Única) */}
-          {expandedCategory && (
-            <div
-              className="category-layer space-y-3"
-              role="region"
-              aria-label={`Projetos da categoria ${expandedCategory.name}`}
-            >
-              <div className="category-layer__header mb-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`cat-badge cat-badge--${expandedCategory.color}`}>
-                    {renderCategoryIcon(expandedCategory.icon)}
-                    <span>{expandedCategory.name}</span>
-                  </span>
-                  <span className="font-mono text-xs font-bold text-[#64748b] tabular-nums">
-                    {expandedCategoryProjects.length}{' '}
-                    {expandedCategoryProjects.length === 1 ? 'projeto' : 'projetos'}
-                  </span>
-                </div>
+                {isOpen && (
+                  <div className="p-3 border-t border-[#dde5f0] bg-white space-y-2.5">
+                    {!cat.isDefault && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(cat)}
+                          className="btn btn--danger-outline tactile min-h-[34px] px-2.5 text-xs"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {confirmDeleteCatId === cat.id
+                              ? 'Confirmar Exclusão'
+                              : 'Remover Categoria'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
 
-                <div className="flex items-center gap-2">
-                  {!expandedCategory.isDefault && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(expandedCategory)}
-                      className="btn btn--danger-outline btn--sm tactile min-h-[38px]"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {confirmDeleteCatId === expandedCategory.id
-                          ? 'Confirmar'
-                          : 'Remover'}
-                      </span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setExpandedCategoryId(null)}
-                    className="btn btn--secondary btn--sm tactile min-h-[38px] px-2.5"
-                    aria-label="Recolher categoria"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
+                    {catProjects.length === 0 ? (
+                      <div className="rounded-[12px] border border-dashed border-[#c5d2e3] bg-[#f8fafc] p-4 text-center text-xs font-semibold text-[#64748b]">
+                        Nenhum projeto nesta categoria ainda. Use{' '}
+                        <strong>+ Novo Projeto</strong> acima.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                        {catProjects.map((proj) => renderProjectCard(proj, false))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-
-              {expandedCategoryProjects.length === 0 ? (
-                <div className="rounded-[14px] border border-dashed border-[#c5d2e3] bg-white/80 p-4 text-center text-xs sm:text-sm font-semibold text-[#64748b]">
-                  Nenhum projeto nesta categoria ainda. Use <strong>+ Novo Projeto</strong> acima.
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  {expandedCategoryProjects.map((proj) => renderProjectCard(proj, false))}
-                </div>
-              )}
-            </div>
-          )}
+            );
+          })}
         </div>
-          </div>
-        )}
       </section>
 
       <ProjectProfileModal

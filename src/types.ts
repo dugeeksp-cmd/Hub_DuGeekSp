@@ -189,6 +189,12 @@ export interface VaultCategory {
   createdAt: string;
 }
 
+export type BrowserProfileLabel =
+  | 'Chrome • Principal'
+  | 'Edge • Empresa'
+  | 'Brave • Privado'
+  | 'Outro';
+
 export interface VaultSite {
   id: string;
   name: string;
@@ -196,6 +202,17 @@ export interface VaultSite {
   domain: string;
   faviconUrl: string;
   categoryId: string;
+  browserProfile?: BrowserProfileLabel | string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiAgentEntry {
+  id: string;
+  title: string;
+  url: string;
+  summary: string;
+  linkedProject: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -206,9 +223,12 @@ export interface VaultPasswordType {
   createdAt: string;
 }
 
+export type VaultScope = 'pessoal' | 'profissional';
+
 export interface VaultCredential {
   id: string;
   typeId: string;
+  scope?: VaultScope;
   title: string;
   usernameOrHost: string;
   secretValue: string;

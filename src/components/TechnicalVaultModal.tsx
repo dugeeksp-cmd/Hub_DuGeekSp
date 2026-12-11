@@ -221,7 +221,7 @@ export const TechnicalVaultModal: React.FC<TechnicalVaultModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="qg-modal-card max-w-4xl max-h-[92vh] flex flex-col">
+      <div className="qg-modal-card max-w-5xl max-h-[92vh] flex flex-col">
         <div className="qg-modal-head shrink-0">
           <div className="min-w-0">
             <h2 id="tech-vault-modal-title" className="qg-modal-title flex items-center gap-2">
@@ -514,7 +514,7 @@ export const TechnicalVaultModal: React.FC<TechnicalVaultModalProps> = ({
                     className="btn btn--danger-outline tactile min-h-[40px] text-xs"
                   >
                     <Lock className="w-3.5 h-3.5" />
-                    <span>Trancar e Limpar RAM</span>
+                    <span>Trancar Cofre</span>
                   </button>
                 </div>
               </div>

@@ -2,6 +2,7 @@ import type { HubAuthSession } from '../types';
 import { loadFirebaseBridge } from './firebaseBridge';
 
 const AUTH_STORAGE_KEY = 'dugeeksp_hub_auth_session';
+const EXPLICIT_LOGOUT_KEY = 'dugeeksp_explicit_logout';
 
 const OFFLINE_PREVIEW_SESSION: HubAuthSession = {
   authenticated: true,
@@ -13,9 +14,8 @@ const OFFLINE_PREVIEW_SESSION: HubAuthSession = {
 
 /**
  * Camada isolada de autenticação Google / Firebase (`hub-dugeeksp`).
- * Tenta autenticar via popup Google do Firebase SDK (`./firebase-config.js`);
- * caso o domínio de preview/iframe não esteja autorizado no popup, mantém acesso
- * imediato pela sessão preview local sem exibir erros de bloqueio.
+ * Abre imediatamente pronto no preview caso o usuário não tenha clicado em Sair;
+ * ao sair manualmente, exibe a tela de login limpa com Google Sign-In.
  */
 export const AuthService = {
   async getSession(): Promise<HubAuthSession> {
@@ -23,6 +23,7 @@ export const AuthService = {
       const bridge = await loadFirebaseBridge();
       const fbUser = bridge?.auth?.currentUser;
       if (fbUser) {
+        localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
         const fbSession: HubAuthSession = {
           authenticated: true,
           roleLabel: 'Admin Master',
@@ -38,6 +39,16 @@ export const AuthService = {
     }
 
     try {
+      if (localStorage.getItem(EXPLICIT_LOGOUT_KEY) === '1') {
+        return {
+          authenticated: false,
+          roleLabel: '',
+          email: '',
+          displayName: '',
+          mode: 'google-preview',
+        };
+      }
+
       const cached = localStorage.getItem(AUTH_STORAGE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached) as HubAuthSession;
@@ -47,17 +58,17 @@ export const AuthService = {
       // ignore storage read error
     }
 
-    return {
-      authenticated: false,
-      roleLabel: '',
-      email: '',
-      displayName: '',
-      mode: 'google-preview',
-    };
+    return { ...OFFLINE_PREVIEW_SESSION };
   },
 
   async signInWithGoogle(): Promise<HubAuthSession> {
     let session: HubAuthSession = { ...OFFLINE_PREVIEW_SESSION };
+
+    try {
+      localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    } catch {
+      // ignore
+    }
 
     try {
       const bridge = await loadFirebaseBridge();
@@ -104,6 +115,7 @@ export const AuthService = {
 
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
+      localStorage.setItem(EXPLICIT_LOGOUT_KEY, '1');
     } catch {
       // ignore
     }

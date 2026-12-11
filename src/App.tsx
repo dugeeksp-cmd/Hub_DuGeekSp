@@ -21,18 +21,30 @@ import type {
 import { EntryScreen } from './components/EntryScreen';
 import { TopBar } from './components/TopBar';
 import { FirestoreStatusBanner } from './components/FirestoreStatusBanner';
-import { UtilitiesWorkspaceBlock } from './components/UtilitiesWorkspaceBlock';
+import { HubSidebar } from './components/HubSidebar';
+import { FavoritesWorkspaceBlock } from './components/FavoritesWorkspaceBlock';
 import { AiStudioBlock } from './components/AiStudioBlock';
 import { ManualsBlock, type ManualLobbyTheme } from './components/ManualsBlock';
 import { ManualReaderView } from './components/ManualReaderView';
 import { DomainsAccordion } from './components/DomainsAccordion';
+import { TechnicalVaultModal } from './components/TechnicalVaultModal';
+import { UtilitiesNotesModal } from './components/UtilitiesNotesModal';
 import { AdvancedSearchModal } from './components/AdvancedSearchModal';
+import { QuickNoteFloatingButton } from './components/QuickNoteFloatingButton';
 import { GlobalFooter } from './components/GlobalFooter';
 
 type ActiveView = 'lobby' | 'manual';
+type HubTheme = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'dugeeksp_theme';
 
 export default function App() {
   const [loading, setLoading] = useState(true);
+  const [theme, setTheme] = useState<HubTheme>(() => {
+    if (typeof window === 'undefined') return 'light';
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  });
+
   const [session, setSession] = useState<HubAuthSession>({
     authenticated: false,
     roleLabel: '',
@@ -58,13 +70,30 @@ export default function App() {
     useState<FirestoreHeartbeatResult | null>(null);
   const [heartbeatChecking, setHeartbeatChecking] = useState<boolean>(true);
 
-  // Busca Avançada Multi-Buscador (Ctrl+K) + Sites salvos em Utilitários
+  // Sinais do Menu Lateral Fixo (260px)
+  const [editLinksMode, setEditLinksMode] = useState(false);
+  const [addSiteSignal, setAddSiteSignal] = useState(0);
+  const [categoriesSignal, setCategoriesSignal] = useState(0);
+  const [addAgentSignal, setAddAgentSignal] = useState(0);
+
+  // Modais globais acionados pela Sidebar / Atalhos
+  const [showVaultModal, setShowVaultModal] = useState(false);
+  const [showNotesModal, setShowNotesModal] = useState(false);
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
   const [utilitySites, setUtilitySites] = useState<VaultSite[]>([]);
 
   // Captura de Bookmarklet via URL (?acao=novo-site&url=...&titulo=...)
   const [pendingBookmarklet, setPendingBookmarklet] =
     useState<VaultPendingBookmarkletPayload | null>(null);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    }
+  }, [theme]);
 
   const notify = useCallback((text: string) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -93,12 +122,11 @@ export default function App() {
           title: capturedTitle.slice(0, 120),
         });
       }
-      // Limpa parâmetros da barra de endereço sem recarregar a página
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
 
-  // Atalho global Ctrl+K / Cmd+K para Busca Avançada Multi-Buscador
+  // Atalho global Ctrl+K / Cmd+K para Busca Rápida Multi-Buscador
   useEffect(() => {
     if (!session.authenticated) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -185,6 +213,9 @@ export default function App() {
     setSelectedProjectId(null);
     setUtilitySites([]);
     setHeartbeatResult(null);
+    setEditLinksMode(false);
+    setShowVaultModal(false);
+    setShowNotesModal(false);
     setShowAdvancedSearch(false);
     setActiveView('lobby');
     notify('Sessão encerrada e memória criptográfica limpa.');
@@ -260,8 +291,8 @@ export default function App() {
     setHubState(next);
   };
 
-  const handleOpenManual = (theme?: ManualLobbyTheme) => {
-    setManualTheme(theme || 'all');
+  const handleOpenManual = (themeKey?: ManualLobbyTheme) => {
+    setManualTheme(themeKey || 'all');
     setActiveView('manual');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -274,7 +305,7 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center px-4">
         <div className="panel-card px-6 py-4 text-sm font-display font-bold text-[#1d4ed8]">
-          Carregando Hub Central DuGeekSP...
+          Carregando Hub Central DuGeekSP v.2...
         </div>
       </div>
     );
@@ -291,9 +322,10 @@ export default function App() {
             syncStatus={syncStatus}
             heartbeatFailed={Boolean(heartbeatResult && !heartbeatResult.ok)}
             heartbeatChecking={heartbeatChecking}
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
             onSignOut={handleSignOut}
             onOpenHubMotherProfile={handleOpenHubMotherProfile}
-            onOpenAdvancedSearch={() => setShowAdvancedSearch(true)}
           />
 
           <FirestoreStatusBanner
@@ -310,66 +342,104 @@ export default function App() {
               onBack={() => setActiveView('lobby')}
             />
           ) : (
-            <main className="space-y-4">
-              <UtilitiesWorkspaceBlock
-                pendingBookmarklet={pendingBookmarklet}
-                onClearPendingBookmarklet={handleClearPendingBookmarklet}
+            <div className="flex flex-col lg:flex-row gap-4 items-start">
+              <HubSidebar
+                editLinksMode={editLinksMode}
+                onToggleEditLinksMode={() => setEditLinksMode((v) => !v)}
+                onOpenAddSiteModal={() => setAddSiteSignal((n) => n + 1)}
+                onOpenCategoriesModal={() => setCategoriesSignal((n) => n + 1)}
+                onOpenAddAgentModal={() => setAddAgentSignal((n) => n + 1)}
                 onOpenSearchModal={() => setShowAdvancedSearch(true)}
-                onSitesChange={setUtilitySites}
-                onNotify={notify}
+                onOpenVaultModal={() => setShowVaultModal(true)}
+                onOpenNotesModal={() => setShowNotesModal(true)}
               />
 
-              <AiStudioBlock
-                categories={hubState?.categories || []}
-                projects={hubState?.aiProjects || []}
-                selectedProjectId={selectedProjectId}
-                onSelectProjectId={setSelectedProjectId}
-                onAddCategory={handleAddCategory}
-                onDeleteCategory={handleDeleteCategory}
-                onAddProject={handleAddAiProject}
-                onSaveProject={handleSaveAiProject}
-                onDeleteProject={handleDeleteAiProject}
-                onNotify={notify}
-              />
+              <main className="flex-1 min-w-0 w-full space-y-4">
+                <FavoritesWorkspaceBlock
+                  editLinksMode={editLinksMode}
+                  onExitEditLinksMode={() => setEditLinksMode(false)}
+                  addSiteSignal={addSiteSignal}
+                  categoriesSignal={categoriesSignal}
+                  addAgentSignal={addAgentSignal}
+                  pendingBookmarklet={pendingBookmarklet}
+                  onClearPendingBookmarklet={handleClearPendingBookmarklet}
+                  onSitesChange={setUtilitySites}
+                  onNotify={notify}
+                />
 
-              <ManualsBlock onOpenManual={handleOpenManual} />
+                <AiStudioBlock
+                  categories={hubState?.categories || []}
+                  projects={hubState?.aiProjects || []}
+                  selectedProjectId={selectedProjectId}
+                  onSelectProjectId={setSelectedProjectId}
+                  onAddCategory={handleAddCategory}
+                  onDeleteCategory={handleDeleteCategory}
+                  onAddProject={handleAddAiProject}
+                  onSaveProject={handleSaveAiProject}
+                  onDeleteProject={handleDeleteAiProject}
+                  onNotify={notify}
+                />
 
-              <DomainsAccordion
-                domains={hubState?.domains || []}
-                ftpEndpointUrl={hubState?.ftpEndpointUrl || ''}
-                onUpdateDomain={handleUpdateDomain}
-                onAddDomain={handleAddDomain}
-                onDeleteDomain={handleDeleteDomain}
-                onRunLocalScan={() => DataService.runLocalDomainsScan()}
-                onFetchRemoteFtp={(url, token) =>
-                  DataService.fetchRemotePhpScanner(url, token)
-                }
-                onApplyScanResult={handleApplyScanResult}
-                onNotify={notify}
-              />
-            </main>
+                <ManualsBlock onOpenManual={handleOpenManual} />
+
+                <DomainsAccordion
+                  domains={hubState?.domains || []}
+                  ftpEndpointUrl={hubState?.ftpEndpointUrl || ''}
+                  onUpdateDomain={handleUpdateDomain}
+                  onAddDomain={handleAddDomain}
+                  onDeleteDomain={handleDeleteDomain}
+                  onRunLocalScan={() => DataService.runLocalDomainsScan()}
+                  onFetchRemoteFtp={(url, token) =>
+                    DataService.fetchRemotePhpScanner(url, token)
+                  }
+                  onApplyScanResult={handleApplyScanResult}
+                  onNotify={notify}
+                />
+              </main>
+            </div>
           )}
 
           <GlobalFooter lastSync={hubState?.lastSyncAt} />
         </div>
       )}
 
-      <AdvancedSearchModal
-        isOpen={showAdvancedSearch}
-        onClose={() => setShowAdvancedSearch(false)}
-        projects={hubState?.aiProjects || []}
-        domains={hubState?.domains || []}
-        vaultSites={utilitySites}
-        onSelectProject={(projectId) => {
-          setActiveView('lobby');
-          setSelectedProjectId(projectId);
-        }}
-        onOpenManuals={() => handleOpenManual()}
-      />
+      {session.authenticated && (
+        <>
+          <TechnicalVaultModal
+            isOpen={showVaultModal}
+            onClose={() => setShowVaultModal(false)}
+            onNotify={notify}
+          />
+
+          <UtilitiesNotesModal
+            isOpen={showNotesModal}
+            onClose={() => setShowNotesModal(false)}
+            onNotify={notify}
+          />
+
+          <AdvancedSearchModal
+            isOpen={showAdvancedSearch}
+            onClose={() => setShowAdvancedSearch(false)}
+            projects={hubState?.aiProjects || []}
+            domains={hubState?.domains || []}
+            vaultSites={utilitySites}
+            onSelectProject={(projectId) => {
+              setActiveView('lobby');
+              setSelectedProjectId(projectId);
+            }}
+            onOpenManuals={() => handleOpenManual()}
+          />
+
+          <QuickNoteFloatingButton
+            onNotify={notify}
+            onOpenFullNotes={() => setShowNotesModal(true)}
+          />
+        </>
+      )}
 
       {toasts.length > 0 && (
         <div
-          className="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 z-[95] flex flex-col gap-2 pointer-events-none max-w-sm sm:ml-auto"
+          className="fixed bottom-20 left-4 right-4 sm:left-auto sm:right-6 z-[95] flex flex-col gap-2 pointer-events-none max-w-sm sm:ml-auto"
           aria-live="polite"
         >
           {toasts.map((t) => (

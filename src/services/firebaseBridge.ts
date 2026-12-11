@@ -47,7 +47,8 @@ export interface EncryptedVaultFirestoreRecord {
 export type UtilityCollectionName =
   | 'utilitarios_sites'
   | 'utilitarios_categorias'
-  | 'utilitarios_notas';
+  | 'utilitarios_notas'
+  | 'utilitarios_agentes';
 
 export interface FirebaseConfigModule {
   firebaseConfig: Record<string, string>;

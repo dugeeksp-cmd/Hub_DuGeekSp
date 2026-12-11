@@ -1,4 +1,5 @@
 import type {
+  AiAgentEntry,
   EncryptedCipherEnvelope,
   VaultCategory,
   VaultNote,
@@ -16,11 +17,10 @@ import {
 
 export const DEFAULT_UTILITY_CATEGORIES: VaultCategory[] = [
   { id: 'ucat_geral', name: 'Geral', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: 'ucat_ia', name: 'Inteligência Artificial', createdAt: '2026-01-01T00:00:01.000Z' },
-  { id: 'ucat_buscadores', name: 'Buscadores', createdAt: '2026-01-01T00:00:02.000Z' },
+  { id: 'ucat_buscadores', name: 'Buscadores', createdAt: '2026-01-01T00:00:01.000Z' },
+  { id: 'ucat_dev', name: 'Desenvolvimento', createdAt: '2026-01-01T00:00:02.000Z' },
   { id: 'ucat_streaming', name: 'Streaming', createdAt: '2026-01-01T00:00:03.000Z' },
   { id: 'ucat_trabalho', name: 'Trabalho', createdAt: '2026-01-01T00:00:04.000Z' },
-  { id: 'ucat_dev', name: 'Desenvolvimento', createdAt: '2026-01-01T00:00:05.000Z' },
 ];
 
 const NOTES_META_DOC_ID = '_meta';
@@ -61,7 +61,8 @@ export const UtilitiesService = {
     rawUrl: string,
     categoryId: string,
     customName?: string,
-    existingSite?: VaultSite | null
+    existingSite?: VaultSite | null,
+    browserProfile?: string
   ): VaultSite | null {
     const checked = sanitizeExternalSiteUrl(rawUrl);
     if (!checked.valid) return null;
@@ -73,6 +74,7 @@ export const UtilitiesService = {
       domain: checked.domain,
       faviconUrl: buildGoogleFaviconUrl(checked.domain),
       categoryId: categoryId || 'ucat_geral',
+      browserProfile: browserProfile || existingSite?.browserProfile || 'Chrome • Principal',
       createdAt: existingSite?.createdAt || nowIso,
       updatedAt: nowIso,
     };
@@ -106,6 +108,7 @@ export const UtilitiesService = {
               domain: String(r.domain || ''),
               faviconUrl: String(r.faviconUrl || ''),
               categoryId: String(r.categoryId || 'ucat_geral'),
+              browserProfile: String(r.browserProfile || 'Chrome • Principal'),
               createdAt: String(r.createdAt || ''),
               updatedAt: String(r.updatedAtIso || r.createdAt || ''),
             }))
@@ -206,6 +209,7 @@ export const UtilitiesService = {
         domain: site.domain,
         faviconUrl: site.faviconUrl,
         categoryId: site.categoryId,
+        browserProfile: site.browserProfile || 'Chrome • Principal',
         createdAt: site.createdAt,
         updatedAtIso: site.updatedAt,
       });
@@ -259,6 +263,7 @@ export const UtilitiesService = {
             domain: s.domain,
             faviconUrl: s.faviconUrl,
             categoryId: fallbackCategoryId,
+            browserProfile: s.browserProfile || 'Chrome • Principal',
             createdAt: s.createdAt,
             updatedAtIso: new Date().toISOString(),
           })
@@ -267,6 +272,85 @@ export const UtilitiesService = {
       ]);
     } catch (err) {
       throw new Error(formatUtilityFirestoreError(err, 'utilitarios_categorias'));
+    }
+  },
+};
+
+export const AgentsService = {
+  subscribeAgents(
+    onAgents: (agents: AiAgentEntry[]) => void,
+    onError?: (message: string) => void
+  ): () => void {
+    let active = true;
+    let unsub = () => {};
+
+    void loadFirebaseBridge().then((bridge) => {
+      if (!active) return;
+      if (!bridge || typeof bridge.subscribeUtilityCollectionInFirestore !== 'function') {
+        onError?.(
+          getLastFirebaseBridgeError() ||
+            'Módulo firebase-config.js indisponível para utilitarios_agentes.'
+        );
+        return;
+      }
+
+      unsub = bridge.subscribeUtilityCollectionInFirestore(
+        'utilitarios_agentes',
+        (rows) => {
+          const parsed: AiAgentEntry[] = rows
+            .filter((r) => typeof r.title === 'string' && r.title.trim().length > 0)
+            .map((r) => ({
+              id: r.id,
+              title: String(r.title),
+              url: String(r.url || ''),
+              summary: String(r.summary || ''),
+              linkedProject: String(r.linkedProject || 'Geral'),
+              createdAt: String(r.createdAt || ''),
+              updatedAt: String(r.updatedAtIso || r.createdAt || ''),
+            }))
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          onAgents(parsed);
+        },
+        (err) => {
+          onError?.(formatUtilityFirestoreError(err, 'utilitarios_agentes'));
+        }
+      );
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  },
+
+  async saveAgent(agent: AiAgentEntry): Promise<void> {
+    const bridge = await loadFirebaseBridge();
+    if (!bridge) {
+      throw new Error(getLastFirebaseBridgeError() || 'Firebase indisponível.');
+    }
+    try {
+      await bridge.upsertUtilityDocInFirestore('utilitarios_agentes', agent.id, {
+        title: agent.title,
+        url: agent.url,
+        summary: agent.summary,
+        linkedProject: agent.linkedProject,
+        createdAt: agent.createdAt,
+        updatedAtIso: agent.updatedAt,
+      });
+    } catch (err) {
+      throw new Error(formatUtilityFirestoreError(err, 'utilitarios_agentes'));
+    }
+  },
+
+  async deleteAgent(agentId: string): Promise<void> {
+    const bridge = await loadFirebaseBridge();
+    if (!bridge) {
+      throw new Error(getLastFirebaseBridgeError() || 'Firebase indisponível.');
+    }
+    try {
+      await bridge.deleteUtilityDocInFirestore('utilitarios_agentes', agentId);
+    } catch (err) {
+      throw new Error(formatUtilityFirestoreError(err, 'utilitarios_agentes'));
     }
   },
 };
