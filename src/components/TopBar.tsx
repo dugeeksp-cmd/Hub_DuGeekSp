@@ -7,6 +7,8 @@ import { BrandLogo } from './BrandLogo';
 interface TopBarProps {
   session: HubAuthSession;
   syncStatus: FirestoreSyncStatusPayload;
+  heartbeatFailed?: boolean;
+  heartbeatChecking?: boolean;
   onSignOut: () => void;
   onOpenHubMotherProfile: () => void;
   onOpenAdvancedSearch: () => void;
@@ -15,23 +17,33 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   session,
   syncStatus,
+  heartbeatFailed = false,
+  heartbeatChecking = false,
   onSignOut,
   onOpenHubMotherProfile,
   onOpenAdvancedSearch,
 }) => {
-  const dotClass =
-    syncStatus.state === 'online'
-      ? 'bg-[#16a34a] shadow-[0_0_0_3px_rgba(22,163,74,0.18)]'
-      : syncStatus.state === 'offline'
-        ? 'bg-[#dc2626] shadow-[0_0_0_3px_rgba(220,38,38,0.18)]'
-        : 'bg-[#d97706] shadow-[0_0_0_3px_rgba(217,119,6,0.18)]';
+  const isError = syncStatus.state === 'offline' || heartbeatFailed;
+  const isChecking =
+    !isError && (heartbeatChecking || syncStatus.state === 'syncing');
 
-  const statusText =
-    syncStatus.state === 'online'
-      ? 'Sincronizado'
-      : syncStatus.state === 'offline'
-        ? 'Offline'
-        : 'Sincronizando';
+  const dotClass = isError
+    ? 'bg-[#ef4444] shadow-[0_0_8px_rgba(239,68,68,0.8)]'
+    : isChecking
+      ? 'bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.7)] animate-pulse'
+      : 'bg-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.85)]';
+
+  const pillBorderClass = isError
+    ? 'border-[#fecaca] bg-[#fef2f2] text-[#991b1b]'
+    : isChecking
+      ? 'border-[#fde68a] bg-[#fffbeb] text-[#92400e]'
+      : 'border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46]';
+
+  const statusText = isError
+    ? 'Erro Firebase'
+    : isChecking
+      ? 'Conectando...'
+      : 'Firebase Conectado';
 
   return (
     <header className="inner-topbar">
@@ -46,19 +58,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           v.1
         </button>
-
-        {/* Indicador discreto em tempo real do Firestore (online/offline + includeMetadataChanges) */}
-        <span
-          className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#475569] pl-1 shrink-0"
-          title={syncStatus.detail}
-          aria-live="polite"
-        >
-          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
-          <span>{statusText}</span>
-        </span>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-wrap justify-end">
         <button
           type="button"
           onClick={onOpenAdvancedSearch}
@@ -72,6 +74,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             Ctrl+K
           </kbd>
         </button>
+
+        {/* Pílula discreta de status do Firebase exatamente antes de Admin Master */}
+        <span
+          className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-full border text-[11px] font-bold shrink-0 ${pillBorderClass}`}
+          title={syncStatus.detail}
+          aria-live="polite"
+        >
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
+          <span>{statusText}</span>
+        </span>
 
         <span className="status-badge status-badge--master hidden sm:inline-flex">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -8,6 +8,7 @@ import type {
   VaultSubcollectionName,
 } from '../types';
 import {
+  getLastFirebaseBridgeError,
   loadFirebaseBridge,
   type EncryptedVaultFirestoreRecord,
 } from './firebaseBridge';
@@ -26,10 +27,10 @@ const DEFAULT_CATEGORY_NAMES = [
 
 const DEFAULT_PASSWORD_TYPE_NAMES = [
   'E-mail',
-  'Conta FTP / Hospedagem',
+  'Usuário FTP / Domínio',
   'GitHub Secret',
   'Chave de API / Firestore',
-  'Login de Sistema',
+  'Login Geral',
 ];
 
 export type VaultUnlockResult =
@@ -190,12 +191,13 @@ export const VaultService = {
   }> {
     const bridge = await loadFirebaseBridge();
     if (!bridge || typeof bridge.listVaultIdsInFirestore !== 'function') {
+      const detail = getLastFirebaseBridgeError();
       return {
         ok: false,
         ids: [],
         empty: true,
         code: 'bridge-unavailable',
-        error: 'Módulo ./firebase-config.js indisponível.',
+        error: detail || 'Módulo firebase-config.js indisponível.',
       };
     }
     const res = await bridge.listVaultIdsInFirestore();

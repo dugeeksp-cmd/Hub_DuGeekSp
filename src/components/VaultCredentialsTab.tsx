@@ -481,39 +481,48 @@ export const VaultCredentialsTab: React.FC<VaultCredentialsTabProps> = ({
             </div>
 
             <form onSubmit={handleSaveCredential} className="qg-modal-body">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="vcred-type" className="block text-xs font-bold text-[#334155] mb-1">
-                    Tipo de Senha
-                  </label>
-                  <select
-                    id="vcred-type"
-                    value={typeId}
-                    onChange={(e) => setTypeId(e.target.value)}
-                    className="field-select text-sm font-semibold"
-                  >
-                    {passwordTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+              <div>
+                <span className="block text-xs font-bold text-[#334155] mb-1.5">
+                  Checklist de Tipo de Credencial
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5" role="radiogroup" aria-label="Tipo de credencial">
+                  {passwordTypes.map((t) => {
+                    const selected = (typeId || passwordTypes[0]?.id) === t.id;
+                    return (
+                      <label
+                        key={t.id}
+                        className={`min-h-[42px] px-3 py-2 rounded-[10px] border text-xs font-bold flex items-center gap-2 cursor-pointer ${
+                          selected
+                            ? 'border-[#2563eb] bg-[#eff6ff] text-[#1e3a8a]'
+                            : 'border-[#dde5f0] bg-[#f8fafc] text-[#334155] hover:border-[#c5d2e3]'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => setTypeId(t.id)}
+                          className="w-4 h-4 accent-[#2563eb]"
+                        />
+                        <span className="truncate">{t.name}</span>
+                      </label>
+                    );
+                  })}
                 </div>
+              </div>
 
-                <div>
-                  <label htmlFor="vcred-title" className="block text-xs font-bold text-[#334155] mb-1">
-                    Título / Identificação
-                  </label>
-                  <input
-                    id="vcred-title"
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="Ex: Conta FTP Principal"
-                    className="field-input text-sm"
-                  />
-                </div>
+              <div>
+                <label htmlFor="vcred-title" className="block text-xs font-bold text-[#334155] mb-1">
+                  Título / Identificação
+                </label>
+                <input
+                  id="vcred-title"
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ex: Conta FTP Principal"
+                  className="field-input text-sm"
+                />
               </div>
 
               <div>

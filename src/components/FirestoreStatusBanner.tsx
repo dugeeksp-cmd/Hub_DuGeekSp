@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { RefreshCw } from 'lucide-react';
 import type {
   FirestoreHeartbeatResult,
@@ -7,6 +7,8 @@ import type {
 
 interface FirestoreStatusBannerProps {
   syncStatus: FirestoreSyncStatusPayload;
+  heartbeatResult: FirestoreHeartbeatResult | null;
+  checkingNow: boolean;
   onCheckConnection: () => Promise<FirestoreHeartbeatResult>;
 }
 
@@ -53,71 +55,43 @@ function formatFriendlyFirestoreDiagnostic(
 
 export const FirestoreStatusBanner: React.FC<FirestoreStatusBannerProps> = ({
   syncStatus,
+  heartbeatResult,
+  checkingNow,
   onCheckConnection,
 }) => {
-  const [testingNow, setTestingNow] = useState(false);
-  const [lastResult, setLastResult] = useState<FirestoreHeartbeatResult | null>(null);
-  const checkConnectionRef = useRef(onCheckConnection);
-  checkConnectionRef.current = onCheckConnection;
+  const hasWriteFailure = Boolean(heartbeatResult && !heartbeatResult.ok);
+  const hasSyncFailure = syncStatus.state === 'offline';
+  const hasAnyError = hasWriteFailure || hasSyncFailure;
 
-  const runDiagnostic = useCallback(async () => {
-    setTestingNow(true);
-    try {
-      const result = await checkConnectionRef.current();
-      setLastResult(result);
-    } finally {
-      setTestingNow(false);
-    }
-  }, []);
+  // Oculta completamente quando conectado ou em verificação inicial sem falhas
+  if (!hasAnyError) {
+    return null;
+  }
 
-  useEffect(() => {
-    void runDiagnostic();
-  }, [runDiagnostic]);
-
-  const hasWriteFailure = Boolean(lastResult && !lastResult.ok);
-
-  const effectiveState: ConnectionState = testingNow
-    ? 'checking'
-    : syncStatus.state === 'offline' || hasWriteFailure
-      ? 'offline'
-      : syncStatus.state === 'online'
-        ? 'online'
-        : 'checking';
-
-  const statusClass =
-    effectiveState === 'online'
-      ? 'is-online'
-      : effectiveState === 'offline'
-        ? 'is-offline'
-        : 'is-checking';
+  const effectiveState: ConnectionState = checkingNow ? 'checking' : 'offline';
+  const statusClass = effectiveState === 'checking' ? 'is-checking' : 'is-offline';
 
   const titleText =
-    effectiveState === 'online'
-      ? 'Firestore Conectado (Nuvem Ativa)'
-      : effectiveState === 'offline'
-        ? 'Falha na Conexão com o Firestore (Operando em Cache Local)'
-        : syncStatus.hasPendingWrites
-          ? 'Sincronizando gravações pendentes com o Firestore...'
-          : 'Testando conexão com o Firestore...';
+    effectiveState === 'checking'
+      ? 'Testando reconexão com o Cloud Firestore...'
+      : 'Falha na Conexão com o Firestore (Operando em Cache Local)';
 
   const detailText =
-    effectiveState === 'online'
-      ? `${syncStatus.detail}${lastResult?.checkedAt ? ` • Último teste: ${lastResult.checkedAt}` : ''}`
-      : effectiveState === 'offline'
-        ? formatFriendlyFirestoreDiagnostic(
-            lastResult && !lastResult.ok ? lastResult.code : syncStatus.code,
-            lastResult && !lastResult.ok
-              ? lastResult.message
-              : syncStatus.message || syncStatus.detail
-          )
-        : syncStatus.detail || 'Validando gravação e leitura em tempo real no projeto hub-dugeeksp...';
+    effectiveState === 'checking'
+      ? 'Validando gravação e leitura em tempo real no projeto hub-dugeeksp...'
+      : formatFriendlyFirestoreDiagnostic(
+          heartbeatResult && !heartbeatResult.ok ? heartbeatResult.code : syncStatus.code,
+          heartbeatResult && !heartbeatResult.ok
+            ? heartbeatResult.message
+            : syncStatus.message || syncStatus.detail
+        );
 
   return (
     <section
       className={`chat-db-status ${statusClass}`}
-      role="status"
+      role="alert"
       aria-live="polite"
-      aria-label="Diagnóstico de conexão com o Cloud Firestore"
+      aria-label="Alerta de falha de conexão com o Cloud Firestore"
     >
       <div className="flex items-center gap-3 flex-1 min-w-[210px]">
         <span className="chat-db-status__dot" aria-hidden="true" />
@@ -129,16 +103,16 @@ export const FirestoreStatusBanner: React.FC<FirestoreStatusBannerProps> = ({
 
       <button
         type="button"
-        onClick={() => void runDiagnostic()}
-        disabled={testingNow}
+        onClick={() => void onCheckConnection()}
+        disabled={checkingNow}
         className="btn btn--secondary tactile min-h-[44px] px-3.5 text-xs sm:text-sm shrink-0"
         aria-label="Testar conexão com o Cloud Firestore agora"
       >
         <RefreshCw
-          className={`w-4 h-4 shrink-0 ${testingNow ? 'animate-spin' : ''}`}
+          className={`w-4 h-4 shrink-0 ${checkingNow ? 'animate-spin' : ''}`}
           aria-hidden="true"
         />
-        <span>{testingNow ? 'Testando...' : 'Testar Agora'}</span>
+        <span>{checkingNow ? 'Testando...' : 'Testar Agora'}</span>
       </button>
     </section>
   );

@@ -143,7 +143,8 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
   onDeleteProject,
   onNotify,
 }) => {
-  // Nenhuma categoria aberta por padrão: Lobby compacto sem rolagem longa
+  // Central de Projetos inicia recolhida em formato sanfona; nenhuma categoria aberta por padrão
+  const [isSectionOpen, setIsSectionOpen] = useState(false);
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
   const [internalModalProjectId, setInternalModalProjectId] = useState<string | null>(null);
 
@@ -354,54 +355,75 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
 
   return (
     <>
-      <section className="panel-card space-y-4" aria-labelledby="heading-aistudio">
-        {/* Cabeçalho Compacto + Botões de Ação em 2 Colunas */}
-        <div className="flex flex-col gap-3 pb-3 border-b border-[#dde5f0]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] flex items-center justify-center shrink-0">
-                <Layers className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h2 id="heading-aistudio" className="panel-card__title">
-                  Central de Projetos DuGeekSP
-                </h2>
-                <p className="panel-card__subtitle">
-                  Visão enxuta em sanfonas · toque no projeto para abrir perfil técnico e secrets.
-                </p>
-              </div>
+      <section
+        className={`qa-version-layer ${isSectionOpen ? 'is-open' : ''}`}
+        aria-labelledby="heading-aistudio"
+      >
+        {/* Cabeçalho Sanfona Recolhido por Padrão */}
+        <button
+          type="button"
+          onClick={() => setIsSectionOpen((prev) => !prev)}
+          aria-expanded={isSectionOpen}
+          className="qa-version-header accordion-trigger w-full"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-[14px] bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] flex items-center justify-center shrink-0">
+              <Layers className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="heading-aistudio"
+                className="font-display text-base sm:text-lg font-bold text-[#0f172a] m-0 leading-snug"
+              >
+                Central de Projetos DuGeekSP
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#64748b] m-0 mt-0.5">
+                Projetos, categorias, perfil técnico e secrets · toque para expandir.
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setShowNewCatForm((v) => !v);
-                setShowNewProjForm(false);
-              }}
-              className="btn btn--primary btn--sm tactile min-h-[44px] w-full"
-            >
-              <FolderPlus className="w-4 h-4 shrink-0" />
-              <span>+ Nova Categoria</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowNewProjForm((v) => !v);
-                setShowNewCatForm(false);
-                if (!newProjCatId && categories[0]) {
-                  setNewProjCatId(categories[0].id);
-                }
-              }}
-              className="btn btn--secondary btn--sm tactile min-h-[44px] w-full"
-            >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>+ Novo Projeto</span>
-            </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="status-badge status-badge--master tabular-nums">
+              {projects.length} {projects.length === 1 ? 'projeto' : 'projetos'} · {activeFocusProjects.length} em foco
+            </span>
+            <span className="min-h-[40px] min-w-[40px] rounded-[10px] border border-[#dde5f0] bg-white flex items-center justify-center">
+              <ChevronDown className="w-5 h-5 text-[#334155] qa-chevron" />
+            </span>
           </div>
-        </div>
+        </button>
+
+        {isSectionOpen && (
+          <div className="p-4 sm:p-5 border-t border-[#dde5f0] bg-white space-y-4">
+            {/* Botões de Ação em 2 Colunas */}
+            <div className="grid grid-cols-2 gap-2.5 pb-3 border-b border-[#dde5f0]">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewCatForm((v) => !v);
+                  setShowNewProjForm(false);
+                }}
+                className="btn btn--primary btn--sm tactile min-h-[44px] w-full"
+              >
+                <FolderPlus className="w-4 h-4 shrink-0" />
+                <span>+ Nova Categoria</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewProjForm((v) => !v);
+                  setShowNewCatForm(false);
+                  if (!newProjCatId && categories[0]) {
+                    setNewProjCatId(categories[0].id);
+                  }
+                }}
+                className="btn btn--secondary btn--sm tactile min-h-[44px] w-full"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>+ Novo Projeto</span>
+              </button>
+            </div>
 
         {/* Formulário inline: + Nova Categoria */}
         {showNewCatForm && (
@@ -753,6 +775,8 @@ export const AiStudioBlock: React.FC<AiStudioBlockProps> = ({
             </div>
           )}
         </div>
+          </div>
+        )}
       </section>
 
       <ProjectProfileModal

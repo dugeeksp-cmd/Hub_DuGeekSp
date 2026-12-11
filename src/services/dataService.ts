@@ -17,6 +17,7 @@ import type {
   ProjectCategory,
 } from '../types';
 import {
+  getLastFirebaseBridgeError,
   loadFirebaseBridge,
   type FirestoreHeartbeatResult,
   type FirestoreSyncStatusPayload,
@@ -238,12 +239,13 @@ export const DataService = {
     try {
       const bridge = await loadFirebaseBridge();
       if (!bridge || typeof bridge.checkFirestoreConnectionHeartbeat !== 'function') {
+        const detail = getLastFirebaseBridgeError();
         return {
           ok: false,
           projectId: 'hub-dugeeksp',
           checkedAt,
           code: 'bridge-unavailable',
-          message: 'Arquivo ./firebase-config.js não pôde ser carregado no navegador.',
+          message: detail || 'Arquivo firebase-config.js não pôde ser carregado no navegador.',
         };
       }
       return await bridge.checkFirestoreConnectionHeartbeat();

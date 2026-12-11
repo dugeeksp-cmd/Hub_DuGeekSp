@@ -3,7 +3,11 @@ import { HUB_MOTHER_PROJECT_ID } from './data/aiStudioProjects';
 import { AuthService } from './services/authService';
 import { DataService } from './services/dataService';
 import { VaultService, sanitizeExternalSiteUrl } from './services/vaultService';
-import type { FirestoreSyncStatusPayload } from './services/firebaseBridge';
+import { UtilitiesNotesService } from './services/utilitiesService';
+import type {
+  FirestoreHeartbeatResult,
+  FirestoreSyncStatusPayload,
+} from './services/firebaseBridge';
 import type {
   AiStudioProject,
   DomainEntry,
@@ -17,8 +21,8 @@ import type {
 import { EntryScreen } from './components/EntryScreen';
 import { TopBar } from './components/TopBar';
 import { FirestoreStatusBanner } from './components/FirestoreStatusBanner';
+import { UtilitiesWorkspaceBlock } from './components/UtilitiesWorkspaceBlock';
 import { AiStudioBlock } from './components/AiStudioBlock';
-import { VaultWorkspaceBlock } from './components/VaultWorkspaceBlock';
 import { ManualsBlock, type ManualLobbyTheme } from './components/ManualsBlock';
 import { ManualReaderView } from './components/ManualReaderView';
 import { DomainsAccordion } from './components/DomainsAccordion';
@@ -42,7 +46,7 @@ export default function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
 
-  // Status em tempo real do Firestore (rede + onSnapshot includeMetadataChanges)
+  // Status em tempo real do Firestore (rede + heartbeat)
   const [syncStatus, setSyncStatus] = useState<FirestoreSyncStatusPayload>({
     state: 'syncing',
     detail: 'Conectando ao Cloud Firestore (hub-dugeeksp)...',
@@ -50,10 +54,13 @@ export default function App() {
     fromCache: true,
     updatedAt: '',
   });
+  const [heartbeatResult, setHeartbeatResult] =
+    useState<FirestoreHeartbeatResult | null>(null);
+  const [heartbeatChecking, setHeartbeatChecking] = useState<boolean>(true);
 
-  // Busca Avançada Multi-Buscador (Ctrl+K) + Sites do cofre desbloqueado
+  // Busca Avançada Multi-Buscador (Ctrl+K) + Sites salvos em Utilitários
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
-  const [unlockedVaultSites, setUnlockedVaultSites] = useState<VaultSite[]>([]);
+  const [utilitySites, setUtilitySites] = useState<VaultSite[]>([]);
 
   // Captura de Bookmarklet via URL (?acao=novo-site&url=...&titulo=...)
   const [pendingBookmarklet, setPendingBookmarklet] =
@@ -124,9 +131,21 @@ export default function App() {
     };
   }, [loadHub]);
 
+  const handleCheckFirestoreConnection = useCallback(async () => {
+    setHeartbeatChecking(true);
+    try {
+      const result = await DataService.checkFirestoreHeartbeat();
+      setHeartbeatResult(result);
+      return result;
+    } finally {
+      setHeartbeatChecking(false);
+    }
+  }, []);
+
   // Sincronização em tempo real com Cloud Firestore (`hub-dugeeksp`) enquanto autenticado
   useEffect(() => {
     if (!session.authenticated) return;
+    void handleCheckFirestoreConnection();
     const unsubscribeHub = DataService.subscribeToHubState((nextState) => {
       setHubState(nextState);
     });
@@ -137,7 +156,7 @@ export default function App() {
       unsubscribeHub();
       unsubscribeSync();
     };
-  }, [session.authenticated]);
+  }, [session.authenticated, handleCheckFirestoreConnection]);
 
   const handleSignInWithGoogle = async () => {
     const nextSession = await AuthService.signInWithGoogle();
@@ -153,6 +172,7 @@ export default function App() {
 
   const handleSignOut = async () => {
     VaultService.lockAndPurgeRam();
+    UtilitiesNotesService.lockAndPurgeRam();
     await AuthService.signOut();
     setSession({
       authenticated: false,
@@ -163,10 +183,11 @@ export default function App() {
     });
     setHubState(null);
     setSelectedProjectId(null);
-    setUnlockedVaultSites([]);
+    setUtilitySites([]);
+    setHeartbeatResult(null);
     setShowAdvancedSearch(false);
     setActiveView('lobby');
-    notify('Sessão encerrada e memória do cofre limpa.');
+    notify('Sessão encerrada e memória criptográfica limpa.');
   };
 
   const handleOpenHubMotherProfile = () => {
@@ -245,11 +266,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCheckFirestoreConnection = useCallback(
-    () => DataService.checkFirestoreHeartbeat(),
-    []
-  );
-
   const handleClearPendingBookmarklet = useCallback(() => {
     setPendingBookmarklet(null);
   }, []);
@@ -273,6 +289,8 @@ export default function App() {
           <TopBar
             session={session}
             syncStatus={syncStatus}
+            heartbeatFailed={Boolean(heartbeatResult && !heartbeatResult.ok)}
+            heartbeatChecking={heartbeatChecking}
             onSignOut={handleSignOut}
             onOpenHubMotherProfile={handleOpenHubMotherProfile}
             onOpenAdvancedSearch={() => setShowAdvancedSearch(true)}
@@ -280,6 +298,8 @@ export default function App() {
 
           <FirestoreStatusBanner
             syncStatus={syncStatus}
+            heartbeatResult={heartbeatResult}
+            checkingNow={heartbeatChecking}
             onCheckConnection={handleCheckFirestoreConnection}
           />
 
@@ -291,6 +311,14 @@ export default function App() {
             />
           ) : (
             <main className="space-y-4">
+              <UtilitiesWorkspaceBlock
+                pendingBookmarklet={pendingBookmarklet}
+                onClearPendingBookmarklet={handleClearPendingBookmarklet}
+                onOpenSearchModal={() => setShowAdvancedSearch(true)}
+                onSitesChange={setUtilitySites}
+                onNotify={notify}
+              />
+
               <AiStudioBlock
                 categories={hubState?.categories || []}
                 projects={hubState?.aiProjects || []}
@@ -301,13 +329,6 @@ export default function App() {
                 onAddProject={handleAddAiProject}
                 onSaveProject={handleSaveAiProject}
                 onDeleteProject={handleDeleteAiProject}
-                onNotify={notify}
-              />
-
-              <VaultWorkspaceBlock
-                pendingBookmarklet={pendingBookmarklet}
-                onClearPendingBookmarklet={handleClearPendingBookmarklet}
-                onUnlockedSitesChange={setUnlockedVaultSites}
                 onNotify={notify}
               />
 
@@ -338,7 +359,7 @@ export default function App() {
         onClose={() => setShowAdvancedSearch(false)}
         projects={hubState?.aiProjects || []}
         domains={hubState?.domains || []}
-        vaultSites={unlockedVaultSites}
+        vaultSites={utilitySites}
         onSelectProject={(projectId) => {
           setActiveView('lobby');
           setSelectedProjectId(projectId);

@@ -40,6 +40,9 @@ export const googleProvider = new GoogleAuthProvider();
 
 export const HUB_COLLECTION = 'hub_central';
 export const VAULTS_COLLECTION = 'cofres';
+export const UTILITIES_SITES_COLLECTION = 'utilitarios_sites';
+export const UTILITIES_CATEGORIES_COLLECTION = 'utilitarios_categorias';
+export const UTILITIES_NOTES_COLLECTION = 'utilitarios_notas';
 
 const OperationType = {
   CREATE: 'create',
@@ -528,6 +531,81 @@ export async function getAllVaultSubdocsFromFirestore(vaultName, subcollectionNa
   }
 }
 
+// ============================================================================
+// OPERAÇÕES ISOLADAS DE UTILITÁRIOS (utilitarios_sites, utilitarios_categorias, utilitarios_notas)
+// ============================================================================
+export function subscribeUtilityCollectionInFirestore(collectionName, onItems, onErr) {
+  const path = collectionName;
+  try {
+    const colRef = collection(db, collectionName);
+    return onSnapshot(
+      colRef,
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const items = [];
+        snapshot.forEach((docSnap) => {
+          items.push({
+            id: docSnap.id,
+            ...docSnap.data(),
+          });
+        });
+        onItems(items, {
+          fromCache: snapshot.metadata.fromCache,
+          hasPendingWrites: snapshot.metadata.hasPendingWrites,
+        });
+      },
+      (error) => {
+        const info = handleFirestoreError(error, OperationType.LIST, path);
+        console.error(`Firestore utilitários onSnapshot [${info.code}] em ${path}:`, info.error);
+        if (typeof onErr === 'function') onErr(info);
+      }
+    );
+  } catch (error) {
+    const info = handleFirestoreError(error, OperationType.LIST, path);
+    console.error(`Firestore utilitários subscribe [${info.code}] em ${path}:`, info.error);
+    if (typeof onErr === 'function') onErr(info);
+    return () => {};
+  }
+}
+
+export async function getUtilityDocInFirestore(collectionName, docId) {
+  const path = `${collectionName}/${docId}`;
+  try {
+    const ref = doc(db, collectionName, docId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return null;
+    return {
+      id: snap.id,
+      ...snap.data(),
+    };
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.GET, path);
+  }
+}
+
+export async function upsertUtilityDocInFirestore(collectionName, docId, payload) {
+  const path = `${collectionName}/${docId}`;
+  try {
+    const ref = doc(db, collectionName, docId);
+    await setDoc(ref, {
+      ...stripUndefinedDeep(payload),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteUtilityDocInFirestore(collectionName, docId) {
+  const path = `${collectionName}/${docId}`;
+  try {
+    const ref = doc(db, collectionName, docId);
+    await deleteDoc(ref);
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.DELETE, path);
+  }
+}
+
 export async function signInWithFirebaseGooglePopup() {
   const result = await signInWithPopup(auth, googleProvider);
   return {
@@ -564,5 +642,12 @@ if (typeof window !== 'undefined') {
     upsertVaultSubdocInFirestore,
     deleteVaultSubdocInFirestore,
     getAllVaultSubdocsFromFirestore,
+    subscribeUtilityCollectionInFirestore,
+    getUtilityDocInFirestore,
+    upsertUtilityDocInFirestore,
+    deleteUtilityDocInFirestore,
+    signInWithFirebaseGooglePopup,
+    signOutFirebase,
+    subscribeFirebaseAuth,
   };
 }

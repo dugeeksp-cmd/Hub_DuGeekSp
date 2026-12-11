@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Rápido & Cofres Portáteis</title>
+    <style>
+        :root {
+            --bg-main: #f4f7fb;
+            --bg-card: #ffffff;
+            --bg-sidebar: #1e293b;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --text-light: #f8fafc;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #e2e8f0;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.14);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            min-height: 100vh;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- TELA DE BLOQUEIO DO COFRE --- */
+        .lock-overlay {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 2000;
+        }
+
+        .lock-card {
+            background-color: var(--bg-card);
+            width: 100%;
+            max-width: 460px;
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            box-shadow: var(--shadow-md);
+            text-align: center;
+        }
+
+        .lock-icon {
+            font-size: 2.5rem;
+            margin-bottom: 6px;
+        }
+
+        .lock-card h2 {
+            font-size: 1.45rem;
+            margin-bottom: 6px;
+        }
+
+        .lock-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.45;
+            margin-bottom: 18px;
+        }
+
+        .folder-scan-bar {
+            background-color: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: var(--radius-md);
+            padding: 12px;
+            margin-bottom: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-scan-folder {
+            width: 100%;
+            padding: 10px 12px;
+            background-color: #1e40af;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn-scan-folder:hover {
+            background-color: #1d4ed8;
+        }
+
+        .folder-status-text {
+            font-size: 0.78rem;
+            color: #1e3a8a;
+            font-weight: 600;
+        }
+
+        .lock-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            background-color: #f1f5f9;
+            padding: 5px;
+            border-radius: var(--radius-md);
+            margin-bottom: 18px;
+        }
+
+        .tab-btn {
+            padding: 10px;
+            border: none;
+            background: transparent;
+            border-radius: 7px;
+            font-weight: 600;
+            font-size: 0.86rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .tab-btn.active {
+            background-color: #ffffff;
+            color: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .lock-form {
+            text-align: left;
+        }
+
+        .lock-form .input-group {
+            margin-bottom: 15px;
+        }
+
+        .lock-form label {
+            display: block;
+            font-size: 0.86rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text-main);
+        }
+
+        .lock-form input[type="password"],
+        .lock-form input[type="text"],
+        .lock-form select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 0.98rem;
+            background-color: #ffffff;
+        }
+
+        .lock-form input:focus,
+        .lock-form select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* Prefixo cofre_ fixo na criação */
+        .prefix-input-wrapper {
+            display: flex;
+            align-items: center;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            background-color: #f8fafc;
+        }
+
+        .prefix-input-wrapper:focus-within {
+            border-color: var(--primary);
+        }
+
+        .prefix-tag {
+            padding: 12px 10px 12px 14px;
+            font-weight: 700;
+            color: var(--primary);
+            background-color: #eff6ff;
+            font-family: monospace;
+            font-size: 0.95rem;
+            user-select: none;
+        }
+
+        .prefix-input-wrapper input {
+            border: none !important;
+            border-radius: 0 !important;
+            padding-left: 8px !important;
+        }
+
+        .suffix-tag {
+            padding: 12px 14px 12px 6px;
+            color: var(--text-muted);
+            font-family: monospace;
+            font-size: 0.9rem;
+            user-select: none;
+        }
+
+        .vault-selector-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-fallback-file {
+            padding: 0 12px;
+            background-color: #f1f5f9;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-fallback-file:hover {
+            border-color: var(--primary);
+        }
+
+        .error-msg {
+            color: var(--danger);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+
+        .btn-primary-full, .btn-accent-full {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 1rem;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+        }
+
+        .btn-primary-full { background-color: var(--primary); }
+        .btn-primary-full:hover { background-color: var(--primary-hover); }
+        .btn-accent-full { background-color: var(--accent); }
+        .btn-accent-full:hover { background-color: var(--accent-hover); }
+
+        /* --- LAYOUT DO PAINEL --- */
+        .app-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 305px;
+            background-color: var(--bg-sidebar);
+            color: var(--text-light);
+            padding: 22px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex-shrink: 0;
+        }
+
+        .brand-header h2 {
+            font-size: 1.35rem;
+            font-weight: 700;
+        }
+
+        .brand-header .subtitle {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .vault-status-card {
+            background-color: #0f172a;
+            border: 1px solid #334155;
+            border-radius: var(--radius-md);
+            padding: 12px;
+        }
+
+        .status-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.82rem;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            word-break: break-all;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+            flex-shrink: 0;
+        }
+
+        .vault-actions-mini {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .btn-mini-export {
+            padding: 7px 8px;
+            background-color: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-mini-export:hover {
+            background-color: #334155;
+        }
+
+        .action-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-sidebar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 12px 15px;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .btn-sidebar:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-sidebar.primary { background-color: var(--primary); color: #ffffff; }
+        .btn-sidebar.category { background-color: #4f46e5; color: #ffffff; }
+        .btn-sidebar.secondary { background-color: #334155; color: #ffffff; }
+        .btn-sidebar.sync { background-color: #0f766e; color: #ffffff; }
+
+        /* Gavetas Laterais (Cadastrar Site / Cadastrar Categoria) */
+        .drawer {
+            background-color: #0f172a;
+            padding: 15px;
+            border-radius: var(--radius-md);
+            border: 1px solid #334155;
+        }
+
+        .drawer h3 {
+            font-size: 0.98rem;
+            margin-bottom: 12px;
+            color: #f8fafc;
+        }
+
+        .drawer label {
+            display: block;
+            font-size: 0.82rem;
+            color: #94a3b8;
+            margin-bottom: 5px;
+        }
+
+        .drawer input,
+        .drawer select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid #475569;
+            background-color: #1e293b;
+            color: #ffffff;
+            font-size: 0.92rem;
+            margin-bottom: 12px;
+        }
+
+        .drawer-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-save {
+            flex: 1;
+            padding: 10px;
+            background-color: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-cancel {
+            padding: 10px 12px;
+            background-color: transparent;
+            color: #94a3b8;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .sidebar-footer {
+            margin-top: auto;
+        }
+
+        .btn-lock-exit {
+            width: 100%;
+            padding: 12px;
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-lock-exit:hover {
+            background-color: rgba(239, 68, 68, 0.25);
+        }
+
+        /* Área Central */
+        .main-content {
+            flex: 1;
+            padding: 28px 36px;
+        }
+
+        .content-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding-bottom: 14px;
+            border-bottom: 2px solid var(--border);
+        }
+
+        .content-header h1 {
+            font-size: 1.55rem;
+        }
+
+        .badge {
+            background-color: #e0e7ff;
+            color: var(--primary);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        /* Barra de Abas de Categorias */
+        .category-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .cat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 15px;
+            background-color: #ffffff;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .cat-pill:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .cat-pill.active {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .cat-del-x {
+            margin-left: 4px;
+            font-size: 0.9rem;
+            opacity: 0.75;
+        }
+
+        .cat-del-x:hover {
+            opacity: 1;
+            color: #fecaca;
+        }
+
+        .sites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+            gap: 18px;
+        }
+
+        .site-card {
+            position: relative;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 22px 14px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            color: var(--text-main);
+            box-shadow: var(--shadow-sm);
+            transition: all 0.2s ease;
+        }
+
+        .site-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary);
+        }
+
+        .site-logo-wrapper {
+            width: 54px;
+            height: 54px;
+            border-radius: 14px;
+            background-color: #f8fafc;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 10px;
+        }
+
+        .site-logo-wrapper img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+        }
+
+        .site-name {
+            font-weight: 700;
+            font-size: 0.98rem;
+            text-align: center;
+            word-break: break-word;
+            margin-bottom: 6px;
+        }
+
+        .site-cat-tag {
+            font-size: 0.72rem;
+            font-weight: 600;
+            background-color: #f1f5f9;
+            color: var(--text-muted);
+            padding: 3px 9px;
+            border-radius: 999px;
+        }
+
+        .btn-delete-site {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: none;
+            background-color: #fee2e2;
+            color: var(--danger);
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .site-card:hover .btn-delete-site {
+            opacity: 1;
+        }
+
+        /* Modais */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
+        }
+
+        .modal-box {
+            background-color: var(--bg-card);
+            width: 100%;
+            max-width: 520px;
+            border-radius: var(--radius-lg);
+            padding: 26px;
+            box-shadow: var(--shadow-md);
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .section-label {
+            font-weight: 600;
+            font-size: 0.94rem;
+            margin-bottom: 10px;
+        }
+
+        .engine-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .engine-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 14px 10px;
+            background-color: #f8fafc;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .engine-btn img {
+            width: 28px;
+            height: 28px;
+        }
+
+        .engine-btn.active {
+            border-color: var(--primary);
+            background-color: #eff6ff;
+            color: var(--primary);
+        }
+
+        .modal-form .input-group {
+            margin-bottom: 16px;
+        }
+
+        .modal-form label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.92rem;
+            margin-bottom: 8px;
+        }
+
+        .modal-form input[type="text"],
+        .modal-form input[type="password"],
+        .modal-form textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 0.98rem;
+        }
+
+        .modal-form textarea {
+            min-height: 85px;
+            font-family: monospace;
+            font-size: 0.82rem;
+            resize: vertical;
+        }
+
+        .btn-toggle-filter {
+            background-color: #f1f5f9;
+            border: 1px solid var(--border);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            margin-bottom: 14px;
+        }
+
+        .btn-toggle-filter.active {
+            background-color: #fef2f2;
+            border-color: #fecaca;
+            color: #b91c1c;
+        }
+
+        .exclusion-box {
+            background-color: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 18px;
+        }
+
+        .filter-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .checkbox-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .checkbox-card {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background-color: #ffffff;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .checkbox-card input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--danger);
+        }
+
+        .custom-exclude label {
+            font-size: 0.84rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .custom-exclude input {
+            padding: 10px 12px !important;
+            font-size: 0.9rem !important;
+        }
+
+        .btn-execute-search {
+            width: 100%;
+            padding: 14px;
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 1.02rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .sync-info-box {
+            background-color: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #166534;
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            font-size: 0.86rem;
+            line-height: 1.45;
+            margin-bottom: 16px;
+        }
+
+        .btn-copy-code {
+            width: 100%;
+            padding: 10px;
+            background-color: #334155;
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.88rem;
+            cursor: pointer;
+            margin-bottom: 18px;
+        }
+
+        .divider-or {
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin: 12px 0;
+        }
+
+        .success-msg {
+            color: var(--accent-hover);
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .app-layout {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+            }
+            .main-content {
+                padding: 20px;
+            }
+            .btn-delete-site {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE BLOQUEIO / DETECÇÃO DE COFRES -->
+    <div id="lock-screen" class="lock-overlay">
+        <div class="lock-card">
+            <div class="lock-icon">🔐</div>
+            <h2>Cofre Portátil Raiz</h2>
+            <p class="lock-desc">Criptografia AES-256 sem cache. Os cofres ficam salvos diretamente na pasta raiz do projeto.</p>
+
+            <!-- Barra de Detecção Automática da Pasta Raiz -->
+            <div id="folder-access-banner" class="folder-scan-bar">
+                <button type="button" id="btn-authorize-root-folder" class="btn-scan-folder">
+                    📁 Conectar Pasta Raiz (Listar todos os cofres)
+                </button>
+                <span id="root-folder-status" class="folder-status-text">
+                    Modo padrão: cofre.txt (clique acima para auto-detectar vários cofres)
+                </span>
+            </div>
+
+            <div class="lock-tabs">
+                <button type="button" id="tab-open-vault" class="tab-btn active">Entrar no Cofre</button>
+                <button type="button" id="tab-new-vault" class="tab-btn">Criar Novo Cofre</button>
+            </div>
+
+            <!-- Formulário: Entrar (Cofre Raiz ou Detectado) -->
+            <form id="form-unlock-vault" class="lock-form">
+                <div class="input-group">
+                    <label for="vault-select">Cofre selecionado na pasta raiz:</label>
+                    <div class="vault-selector-row">
+                        <select id="vault-select">
+                            <option value="cofre.txt">cofre.txt (Cofre Raiz Padrão)</option>
+                        </select>
+                        <button type="button" id="btn-manual-pick-file" class="btn-fallback-file" title="Selecionar arquivo manualmente (Mobile)">
+                            📂 Arquivo
+                        </button>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="unlock-password">Digite sua senha para entrar:</label>
+                    <input type="password" id="unlock-password" placeholder="Sua senha secreta..." required autofocus>
+                </div>
+
+                <p id="unlock-error" class="error-msg hidden">Senha incorreta ou cofre não encontrado na pasta.</p>
+                <button type="submit" class="btn-primary-full">Desbloquear e Entrar</button>
+            </form>
+
+            <!-- Formulário: Criar Novo Cofre (cofre.txt ou cofre_nome.txt) -->
+            <form id="form-create-vault" class="lock-form hidden">
+                <div class="input-group">
+                    <label for="new-vault-type">Tipo de Cofre:</label>
+                    <select id="new-vault-type">
+                        <option value="root">Cofre Raiz Principal (cofre.txt)</option>
+                        <option value="custom">Cofre Personalizado (cofre_nome.txt)</option>
+                    </select>
+                </div>
+
+                <div id="custom-vault-name-group" class="input-group hidden">
+                    <label for="custom-vault-slug">Nome do novo cofre (obrigatório prefixo cofre_):</label>
+                    <div class="prefix-input-wrapper">
+                        <span class="prefix-tag">cofre_</span>
+                        <input type="text" id="custom-vault-slug" placeholder="trabalho" pattern="[a-zA-Z0-9_-]+" title="Use apenas letras, números, traço ou sublinhado">
+                        <span class="suffix-tag">.txt</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="new-password">Crie a senha deste cofre:</label>
+                    <input type="password" id="new-password" placeholder="Mínimo 4 caracteres..." minlength="4" required>
+                </div>
+
+                <div class="input-group">
+                    <label for="confirm-password">Confirme a senha:</label>
+                    <input type="password" id="confirm-password" placeholder="Repita a senha..." minlength="4" required>
+                </div>
+
+                <p id="create-error" class="error-msg hidden">As senhas não coincidem.</p>
+                <button type="submit" class="btn-accent-full">Criar Cofre na Pasta Raiz</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PAINEL PRINCIPAL -->
+    <div id="app-container" class="app-layout hidden">
+        <aside class="sidebar">
+            <div class="brand-header">
+                <h2>Painel Rápido</h2>
+                <span class="subtitle">Organizador & Cofre AES-256</span>
+            </div>
+
+            <div class="vault-status-card">
+                <div class="status-row">
+                    <span class="status-dot"></span>
+                    <span id="active-vault-label">cofre.txt</span>
+                </div>
+                <div class="vault-actions-mini">
+                    <button type="button" id="btn-manual-export" class="btn-mini-export" title="Baixar cópia do cofre atual">
+                        💾 Baixar .txt
+                    </button>
+                    <button type="button" id="btn-switch-vault" class="btn-mini-export" title="Trocar ou criar outro cofre">
+                        🔁 Trocar Cofre
+                    </button>
+                </div>
+            </div>
+
+            <nav class="action-menu">
+                <button id="btn-toggle-add" class="btn-sidebar primary">
+                    <span class="icon">➕</span> Cadastrar Site
+                </button>
+                <button id="btn-toggle-category" class="btn-sidebar category">
+                    <span class="icon">📁</span> Cadastrar Categoria
+                </button>
+                <button id="btn-open-search" class="btn-sidebar secondary">
+                    <span class="icon">🔍</span> Fazer Busca
+                </button>
+                <button id="btn-open-sync" class="btn-sidebar sync">
+                    <span class="icon">🔄</span> Sincronizar Cofres
+                </button>
+            </nav>
+
+            <!-- Gaveta Lateral: Cadastrar Site com Categoria -->
+            <div id="add-site-drawer" class="drawer hidden">
+                <h3>Novo Atalho</h3>
+                <form id="form-add-site">
+                    <label for="site-url">Link do site:</label>
+                    <input type="url" id="site-url" placeholder="https://exemplo.com.br" required>
+
+                    <label for="site-category-select">Categoria:</label>
+                    <select id="site-category-select"></select>
+
+                    <div class="drawer-actions">
+                        <button type="submit" class="btn-save">Salvar</button>
+                        <button type="button" id="btn-cancel-add" class="btn-cancel">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Gaveta Lateral: Cadastrar Nova Categoria -->
+            <div id="add-category-drawer" class="drawer hidden">
+                <h3>Nova Categoria</h3>
+                <form id="form-add-category">
+                    <label for="new-category-name">Nome da categoria:</label>
+                    <input type="text" id="new-category-name" placeholder="Ex: Bancos, Jogos, Estudos..." required>
+                    <div class="drawer-actions">
+                        <button type="submit" class="btn-save">Criar</button>
+                        <button type="button" id="btn-cancel-category" class="btn-cancel">Cancelar</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="sidebar-footer">
+                <button type="button" id="btn-lock-now" class="btn-lock-exit">
+                    🔒 Trancar e Limpar RAM
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>Meus Sites Salvos</h1>
+                <span id="site-counter" class="badge">0 sites</span>
+            </header>
+
+            <!-- Filtro de Categorias -->
+            <div id="category-filter-bar" class="category-bar"></div>
+
+            <!-- Grid de Sites -->
+            <div id="sites-grid" class="sites-grid"></div>
+        </main>
+    </div>
+
+    <!-- MODAL DE BUSCA AVANÇADA -->
+    <div id="search-modal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Pesquisa Inteligente</h2>
+                <button id="btn-close-modal" class="btn-close">&times;</button>
+            </div>
+
+            <div class="search-engines">
+                <p class="section-label">1. Escolha o buscador:</p>
+                <div class="engine-grid">
+                    <button type="button" class="engine-btn active" data-engine="google">
+                        <img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" alt="Google">
+                        <span>Google</span>
+                    </button>
+                    <button type="button" class="engine-btn" data-engine="bing">
+                        <img src="https://www.google.com/s2/favicons?domain=bing.com&sz=64" alt="Bing">
+                        <span>Bing</span>
+                    </button>
+                    <button type="button" class="engine-btn" data-engine="yandex">
+                        <img src="https://www.google.com/s2/favicons?domain=yandex.com&sz=64" alt="Yandex">
+                        <span>Yandex</span>
+                    </button>
+                </div>
+            </div>
+
+            <form id="form-search" class="modal-form">
+                <div class="input-group">
+                    <label for="search-query">2. O que você deseja buscar?</label>
+                    <input type="text" id="search-query" placeholder="Digite o termo da pesquisa..." required autocomplete="off">
+                </div>
+
+                <div class="exclusion-toggle-area">
+                    <button type="button" id="btn-toggle-exclusions" class="btn-toggle-filter">
+                        🚫 Excluir sites dos resultados
+                    </button>
+                </div>
+
+                <div id="exclusion-box" class="exclusion-box hidden">
+                    <p class="filter-title">Marque os sites que NÃO devem aparecer:</p>
+                    <div class="checkbox-grid">
+                        <label class="checkbox-card">
+                            <input type="checkbox" class="exclude-cb" value="youtube.com">
+                            <span>YouTube</span>
+                        </label>
+                        <label class="checkbox-card">
+                            <input type="checkbox" class="exclude-cb" value="tiktok.com">
+                            <span>TikTok</span>
+                        </label>
+                        <label class="checkbox-card">
+                            <input type="checkbox" class="exclude-cb" value="kwai.com">
+                            <span>Kwai</span>
+                        </label>
+                        <label class="checkbox-card">
+                            <input type="checkbox" class="exclude-cb" value="facebook.com">
+                            <span>Facebook</span>
+                        </label>
+                    </div>
+
+                    <div class="custom-exclude">
+                        <label for="custom-exclude-site">Outro site para excluir (opcional):</label>
+                        <input type="text" id="custom-exclude-site" placeholder="Ex: pinterest.com, instagram.com">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-execute-search">Pesquisar Agora</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE SINCRONIZAÇÃO OFFLINE -->
+    <div id="sync-modal" class="modal-overlay hidden">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>Sincronizar Cofres (Offline)</h2>
+                <button id="btn-close-sync" class="btn-close">&times;</button>
+            </div>
+
+            <div class="sync-info-box">
+                Mescle links e categorias de outro arquivo <strong>cofre*.txt</strong> sem usar nuvem e sem apagar os atalhos que você já tem aqui.
+            </div>
+
+            <button type="button" id="btn-copy-current-vault" class="btn-copy-code">
+                📋 Copiar código criptografado deste cofre
+            </button>
+
+            <form id="form-sync-vault" class="modal-form">
+                <div class="input-group">
+                    <label>Importar do outro arquivo <strong>cofre*.txt</strong>:</label>
+                    <button type="button" id="btn-pick-sync-file" class="btn-fallback-file" style="width:100%; padding:11px;">
+                        📂 Selecionar outro arquivo de cofre
+                    </button>
+                    <span id="sync-file-status" class="file-status">Nenhum arquivo selecionado</span>
+                </div>
+
+                <div class="divider-or">— OU COLE O CÓDIGO DO OUTRO COFRE —</div>
+
+                <div class="input-group">
+                    <textarea id="sync-paste-code" placeholder="Cole aqui o texto criptografado do outro cofre..."></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label for="sync-other-password">Senha do outro cofre:</label>
+                    <input type="password" id="sync-other-password" placeholder="Senha do cofre importado..." required>
+                </div>
+
+                <p id="sync-feedback" class="hidden"></p>
+                <button type="submit" class="btn-accent-full">Mesclar Sites e Categorias</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inputs ocultos para compatibilidade mobile -->
+    <input type="file" id="fallback-file-input" accept=".txt" class="hidden">
+    <input type="file" id="fallback-sync-input" accept=".txt" class="hidden">
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- ELEMENTOS DE BLOQUEIO E DETECÇÃO DE PASTA ---
+            const lockScreen = document.getElementById('lock-screen');
+            const appContainer = document.getElementById('app-container');
+            const btnAuthorizeRootFolder = document.getElementById('btn-authorize-root-folder');
+            const rootFolderStatus = document.getElementById('root-folder-status');
+            const tabOpenVault = document.getElementById('tab-open-vault');
+            const tabNewVault = document.getElementById('tab-new-vault');
+            const formUnlockVault = document.getElementById('form-unlock-vault');
+            const formCreateVault = document.getElementById('form-create-vault');
+            const vaultSelect = document.getElementById('vault-select');
+            const btnManualPickFile = document.getElementById('btn-manual-pick-file');
+            const fallbackFileInput = document.getElementById('fallback-file-input');
+            const unlockError = document.getElementById('unlock-error');
+            const createError = document.getElementById('create-error');
+
+            // Criação de cofre (cofre.txt vs cofre_nome.txt)
+            const newVaultType = document.getElementById('new-vault-type');
+            const customVaultNameGroup = document.getElementById('custom-vault-name-group');
+            const customVaultSlug = document.getElementById('custom-vault-slug');
+
+            // --- ELEMENTOS DO PAINEL ---
+            const activeVaultLabel = document.getElementById('active-vault-label');
+            const btnManualExport = document.getElementById('btn-manual-export');
+            const btnSwitchVault = document.getElementById('btn-switch-vault');
+            const btnLockNow = document.getElementById('btn-lock-now');
+
+            // Sites e Categorias
+            const btnToggleAdd = document.getElementById('btn-toggle-add');
+            const addSiteDrawer = document.getElementById('add-site-drawer');
+            const btnCancelAdd = document.getElementById('btn-cancel-add');
+            const formAddSite = document.getElementById('form-add-site');
+            const inputSiteUrl = document.getElementById('site-url');
+            const siteCategorySelect = document.getElementById('site-category-select');
+
+            const btnToggleCategory = document.getElementById('btn-toggle-category');
+            const addCategoryDrawer = document.getElementById('add-category-drawer');
+            const btnCancelCategory = document.getElementById('btn-cancel-category');
+            const formAddCategory = document.getElementById('form-add-category');
+            const newCategoryName = document.getElementById('new-category-name');
+
+            const categoryFilterBar = document.getElementById('category-filter-bar');
+            const sitesGrid = document.getElementById('sites-grid');
+            const siteCounter = document.getElementById('site-counter');
+
+            // Busca e Sincronização
+            const btnOpenSearch = document.getElementById('btn-open-search');
+            const searchModal = document.getElementById('search-modal');
+            const btnCloseModal = document.getElementById('btn-close-modal');
+            const engineBtns = document.querySelectorAll('.engine-btn');
+            const formSearch = document.getElementById('form-search');
+            const inputSearchQuery = document.getElementById('search-query');
+            const btnToggleExclusions = document.getElementById('btn-toggle-exclusions');
+            const exclusionBox = document.getElementById('exclusion-box');
+            const excludeCheckboxes = document.querySelectorAll('.exclude-cb');
+            const inputCustomExclude = document.getElementById('custom-exclude-site');
+
+            const btnOpenSync = document.getElementById('btn-open-sync');
+            const syncModal = document.getElementById('sync-modal');
+            const btnCloseSync = document.getElementById('btn-close-sync');
+            const btnCopyCurrentVault = document.getElementById('btn-copy-current-vault');
+            const btnPickSyncFile = document.getElementById('btn-pick-sync-file');
+            const fallbackSyncInput = document.getElementById('fallback-sync-input');
+            const syncFileStatus = document.getElementById('sync-file-status');
+            const syncPasteCode = document.getElementById('sync-paste-code');
+            const syncOtherPassword = document.getElementById('sync-other-password');
+            const formSyncVault = document.getElementById('form-sync-vault');
+            const syncFeedback = document.getElementById('sync-feedback');
+
+            // --- ESTADO EM RAM ---
+            const DEFAULT_CATEGORIES = ['Geral', 'Buscadores', 'Inteligência Artificial', 'Streaming', 'Trabalho'];
+            let rootDirHandle = null; // Ponteiro da pasta raiz autorizada
+            let detectedVaultHandles = {}; // Mapa { 'cofre.txt': FileSystemFileHandle }
+            let manualSelectedRawText = null;
+            let manualSelectedFileName = 'cofre.txt';
+
+            let activeVaultFilename = 'cofre.txt';
+            let masterPassword = null;
+            let savedSites = [];
+            let savedCategories = [...DEFAULT_CATEGORIES];
+            let activeCategoryFilter = 'Todas';
+            let selectedEngine = 'google';
+
+            // =================================================================
+            // 1. CRIPTOGRAFIA AES-256 (WEB CRYPTO API)
+            // =================================================================
+            async function deriveKey(password, salt) {
+                const enc = new TextEncoder();
+                const keyMaterial = await window.crypto.subtle.importKey(
+                    'raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveKey']
+                );
+                return window.crypto.subtle.deriveKey(
+                    { name: 'PBKDF2', salt: salt, iterations: 150000, hash: 'SHA-256' },
+                    keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+                );
+            }
+
+            async function encryptVaultPayload(payloadObj, password) {
+                const enc = new TextEncoder();
+                const salt = window.crypto.getRandomValues(new Uint8Array(16));
+                const iv = window.crypto.getRandomValues(new Uint8Array(12));
+                const key = await deriveKey(password, salt);
+
+                const ciphertext = await window.crypto.subtle.encrypt(
+                    { name: 'AES-GCM', iv: iv }, key, enc.encode(JSON.stringify(payloadObj))
+                );
+
+                const combined = new Uint8Array(salt.byteLength + iv.byteLength + ciphertext.byteLength);
+                combined.set(salt, 0);
+                combined.set(iv, salt.byteLength);
+                combined.set(new Uint8Array(ciphertext), salt.byteLength + iv.byteLength);
+
+                let binary = '';
+                for (let i = 0; i < combined.byteLength; i++) {
+                    binary += String.fromCharCode(combined[i]);
+                }
+                return btoa(binary);
+            }
+
+            async function decryptVaultPayload(base64String, password) {
+                const binary = atob(base64String.trim());
+                const combined = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    combined[i] = binary.charCodeAt(i);
+                }
+
+                const salt = combined.slice(0, 16);
+                const iv = combined.slice(16, 28);
+                const ciphertext = combined.slice(28);
+
+                const key = await deriveKey(password, salt);
+                const decryptedBuffer = await window.crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: iv }, key, ciphertext
+                );
+
+                const parsed = JSON.parse(new TextDecoder().decode(decryptedBuffer));
+
+                // Retrocompatibilidade caso o cofre seja da versão anterior (array simples)
+                if (Array.isArray(parsed)) {
+                    return {
+                        categories: [...DEFAULT_CATEGORIES],
+                        sites: parsed.map(s => ({ ...s, category: s.category || 'Geral' }))
+                    };
+                }
+                return {
+                    categories: parsed.categories && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
+                    sites: parsed.sites || []
+                };
+            }
+
+            // =================================================================
+            // 2. DETECÇÃO AUTOMÁTICA DA PASTA RAIZ E MÚLTIPLOS COFRES
+            // =================================================================
+            async function scanRootDirectory() {
+                if (!rootDirHandle) return;
+                detectedVaultHandles = {};
+                vaultSelect.innerHTML = '';
+
+                const foundNames = [];
+                for await (const entry of rootDirHandle.values()) {
+                    if (entry.kind === 'file' && /^cofre.*\.txt$/i.test(entry.name)) {
+                        detectedVaultHandles[entry.name] = entry;
+                        foundNames.push(entry.name);
+                    }
+                }
+
+                // Ordena colocando cofre.txt sempre no topo
+                foundNames.sort((a, b) => {
+                    if (a.toLowerCase() === 'cofre.txt') return -1;
+                    if (b.toLowerCase() === 'cofre.txt') return 1;
+                    return a.localeCompare(b);
+                });
+
+                if (foundNames.length > 0) {
+                    foundNames.forEach(name => {
+                        const opt = document.createElement('option');
+                        opt.value = name;
+                        opt.textContent = name === 'cofre.txt' ? 'cofre.txt (Cofre Raiz Principal)' : name;
+                        vaultSelect.appendChild(opt);
+                    });
+                    rootFolderStatus.textContent = `✅ ${foundNames.length} ${foundNames.length === 1 ? 'cofre detectado' : 'cofres detectados'} na pasta raiz!`;
+                    tabOpenVault.click();
+                } else {
+                    const opt = document.createElement('option');
+                    opt.value = 'cofre.txt';
+                    opt.textContent = 'Nenhum cofre encontrado (Crie um novo)';
+                    vaultSelect.appendChild(opt);
+                    rootFolderStatus.textContent = '📂 Pasta conectada! Nenhum cofre ainda — crie o cofre.txt abaixo.';
+                    tabNewVault.click();
+                }
+            }
+
+            // Botão para autorizar a pasta raiz (detecta todos os cofre*.txt automaticamente)
+            btnAuthorizeRootFolder.addEventListener('click', async () => {
+                unlockError.classList.add('hidden');
+                if ('showDirectoryPicker' in window) {
+                    try {
+                        rootDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                        await scanRootDirectory();
+                    } catch (err) {
+                        // Cancelado pelo usuário
+                    }
+                } else {
+                    alert('Seu navegador atual (ex: celular) não permite listar pastas inteiras por segurança. Use o botão "📂 Arquivo" ao lado para selecionar o cofre.txt.');
+                }
+            });
+
+            // Tenta verificar automaticamente se existe cofre.txt relativo via fetch (quando aberto via servidor local)
+            async function tryAutoDetectRelativeRootVault() {
+                try {
+                    const res = await fetch('./cofre.txt', { cache: 'no-store' });
+                    if (res.ok) {
+                        const txt = await res.text();
+                        if (txt && txt.trim().length > 20) {
+                            manualSelectedRawText = txt;
+                            manualSelectedFileName = 'cofre.txt';
+                            rootFolderStatus.textContent = '✅ cofre.txt detectado automaticamente na raiz! Digite sua senha.';
+                        }
+                    }
+                } catch (e) {
+                    // Em protocolo file:// puro o fetch é bloqueado pelo Chrome, mantendo o seletor pronto
+                }
+            }
+
+            // Seleção manual de arquivo (fallback mobile / sem autorização de pasta)
+            btnManualPickFile.addEventListener('click', () => {
+                fallbackFileInput.click();
+            });
+
+            fallbackFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    manualSelectedRawText = ev.target.result;
+                    manualSelectedFileName = file.name;
+                    vaultSelect.innerHTML = `<option value="${file.name}">${file.name} (Selecionado)</option>`;
+                    rootFolderStatus.textContent = `📄 Arquivo pronto: ${file.name}`;
+                };
+                reader.readAsText(file);
+            });
+
+            // Alternar abas Entrar / Criar Novo Cofre
+            tabOpenVault.addEventListener('click', () => {
+                tabOpenVault.classList.add('active');
+                tabNewVault.classList.remove('active');
+                formUnlockVault.classList.remove('hidden');
+                formCreateVault.classList.add('hidden');
+            });
+
+            tabNewVault.addEventListener('click', () => {
+                tabNewVault.classList.add('active');
+                tabOpenVault.classList.remove('active');
+                formCreateVault.classList.remove('hidden');
+                formUnlockVault.classList.add('hidden');
+            });
+
+            newVaultType.addEventListener('change', () => {
+                if (newVaultType.value === 'custom') {
+                    customVaultNameGroup.classList.remove('hidden');
+                    customVaultSlug.required = true;
+                    customVaultSlug.focus();
+                } else {
+                    customVaultNameGroup.classList.add('hidden');
+                    customVaultSlug.required = false;
+                }
+            });
+
+            // Gravar cofre ativo na pasta raiz (ou download fallback)
+            async function saveActiveVault() {
+                if (!masterPassword) return;
+                const payload = {
+                    categories: savedCategories,
+                    sites: savedSites
+                };
+                const encryptedText = await encryptVaultPayload(payload, masterPassword);
+
+                if (rootDirHandle) {
+                    try {
+                        const fileHandle = await rootDirHandle.getFileHandle(activeVaultFilename, { create: true });
+                        const writable = await fileHandle.createWritable();
+                        await writable.write(encryptedText);
+                        await writable.close();
+                        detectedVaultHandles[activeVaultFilename] = fileHandle;
+                        activeVaultLabel.textContent = `${activeVaultFilename} (Salvo)`;
+                        return;
+                    } catch (err) {
+                        console.warn('Erro ao gravar na pasta raiz:', err);
+                    }
+                }
+
+                activeVaultLabel.textContent = `${activeVaultFilename} (Clique em Baixar .txt)`;
+            }
+
+            function downloadVaultFile(filename, encryptedText) {
+                const blob = new Blob([encryptedText], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            // Submit: Entrar no Cofre
+            formUnlockVault.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                unlockError.classList.add('hidden');
+
+                const chosenName = vaultSelect.value;
+                const pwd = document.getElementById('unlock-password').value;
+                let cipherText = null;
+
+                // 1. Se a pasta raiz foi autorizada, lê direto dela sem pedir arquivo
+                if (rootDirHandle && detectedVaultHandles[chosenName]) {
+                    const file = await detectedVaultHandles[chosenName].getFile();
+                    cipherText = await file.text();
+                }
+                // 2. Se foi carregado via fetch relativo ou seletor manual
+                else if (manualSelectedRawText) {
+                    cipherText = manualSelectedRawText;
+                }
+                // 3. Se o usuário apenas abriu o HTML e digitou a senha sem conectar a pasta antes
+                else if ('showDirectoryPicker' in window) {
+                    try {
+                        rootDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                        await scanRootDirectory();
+                        const targetHandle = detectedVaultHandles[vaultSelect.value];
+                        if (targetHandle) {
+                            const file = await targetHandle.getFile();
+                            cipherText = await file.text();
+                        }
+                    } catch (err) {
+                        unlockError.textContent = 'Autorize a pasta raiz onde está o cofre.txt ou clique em "📂 Arquivo".';
+                        unlockError.classList.remove('hidden');
+                        return;
+                    }
+                } else {
+                    unlockError.textContent = 'Clique em "📂 Arquivo" para selecionar o cofre.txt no dispositivo.';
+                    unlockError.classList.remove('hidden');
+                    return;
+                }
+
+                if (!cipherText) {
+                    unlockError.textContent = 'Nenhum arquivo cofre.txt encontrado nesta pasta. Crie um na aba ao lado.';
+                    unlockError.classList.remove('hidden');
+                    return;
+                }
+
+                try {
+                    const vaultData = await decryptVaultPayload(cipherText, pwd);
+                    masterPassword = pwd;
+                    activeVaultFilename = vaultSelect.value || manualSelectedFileName;
+                    savedCategories = vaultData.categories;
+                    savedSites = vaultData.sites;
+                    activeCategoryFilter = 'Todas';
+
+                    document.getElementById('unlock-password').value = '';
+                    lockScreen.classList.add('hidden');
+                    appContainer.classList.remove('hidden');
+                    activeVaultLabel.textContent = activeVaultFilename;
+
+                    renderCategoriesUI();
+                    renderSites();
+                } catch (err) {
+                    unlockError.textContent = 'Senha incorreta para este cofre.';
+                    unlockError.classList.remove('hidden');
+                }
+            });
+
+            // Submit: Criar Novo Cofre (cofre.txt ou cofre_nome.txt)
+            formCreateVault.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                createError.classList.add('hidden');
+
+                const pwd = document.getElementById('new-password').value;
+                const confirmPwd = document.getElementById('confirm-password').value;
+                if (pwd !== confirmPwd) {
+                    createError.classList.remove('hidden');
+                    return;
+                }
+
+                let targetFilename = 'cofre.txt';
+                if (newVaultType.value === 'custom') {
+                    const cleanSlug = customVaultSlug.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                    if (!cleanSlug) {
+                        alert('Digite um nome válido após o prefixo cofre_');
+                        return;
+                    }
+                    targetFilename = `cofre_${cleanSlug}.txt`;
+                }
+
+                // Se ainda não conectou a pasta raiz no desktop, pede para apontar a pasta raiz agora
+                if (!rootDirHandle && 'showDirectoryPicker' in window) {
+                    try {
+                        rootDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+                    } catch (err) {
+                        // Continua com fallback de download se cancelar
+                    }
+                }
+
+                masterPassword = pwd;
+                activeVaultFilename = targetFilename;
+                savedCategories = [...DEFAULT_CATEGORIES];
+                savedSites = [
+                    { id: Date.now(), name: 'Google', url: 'https://www.google.com', domain: 'google.com', category: 'Buscadores' }
+                ];
+                activeCategoryFilter = 'Todas';
+
+                const encryptedText = await encryptVaultPayload({ categories: savedCategories, sites: savedSites }, masterPassword);
+
+                if (rootDirHandle) {
+                    const fileHandle = await rootDirHandle.getFileHandle(targetFilename, { create: true });
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(encryptedText);
+                    await writable.close();
+                    detectedVaultHandles[targetFilename] = fileHandle;
+                } else {
+                    downloadVaultFile(targetFilename, encryptedText);
+                }
+
+                document.getElementById('new-password').value = '';
+                document.getElementById('confirm-password').value = '';
+                customVaultSlug.value = '';
+
+                lockScreen.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+                activeVaultLabel.textContent = activeVaultFilename;
+
+                renderCategoriesUI();
+                renderSites();
+            });
+
+            // Botão Baixar .txt manual
+            btnManualExport.addEventListener('click', async () => {
+                if (!masterPassword) return;
+                const encryptedText = await encryptVaultPayload({ categories: savedCategories, sites: savedSites }, masterPassword);
+                downloadVaultFile(activeVaultFilename, encryptedText);
+            });
+
+            // Botão Trocar / Criar Outro Cofre (mantendo a pasta raiz já autorizada)
+            btnSwitchVault.addEventListener('click', async () => {
+                masterPassword = null;
+                savedSites = [];
+                sitesGrid.innerHTML = '';
+                appContainer.classList.add('hidden');
+                lockScreen.classList.remove('hidden');
+                if (rootDirHandle) {
+                    await scanRootDirectory();
+                }
+            });
+
+            // Botão Trancar e Limpar RAM
+            btnLockNow.addEventListener('click', () => {
+                masterPassword = null;
+                savedSites = [];
+                manualSelectedRawText = null;
+                sitesGrid.innerHTML = '';
+                appContainer.classList.add('hidden');
+                lockScreen.classList.remove('hidden');
+            });
+
+            // =================================================================
+            // 3. CATEGORIAS E SITES
+            // =================================================================
+            function renderCategoriesUI() {
+                // 1. Atualiza o <select> dentro da gaveta "Cadastrar Site"
+                siteCategorySelect.innerHTML = '';
+                savedCategories.forEach(cat => {
+                    const opt = document.createElement('option');
+                    opt.value = cat;
+                    opt.textContent = cat;
+                    siteCategorySelect.appendChild(opt);
+                });
+
+                // 2. Atualiza a barra de filtros no topo da área central
+                categoryFilterBar.innerHTML = '';
+
+                const allPill = document.createElement('button');
+                allPill.type = 'button';
+                allPill.className = `cat-pill ${activeCategoryFilter === 'Todas' ? 'active' : ''}`;
+                allPill.textContent = `Todas (${savedSites.length})`;
+                allPill.addEventListener('click', () => {
+                    activeCategoryFilter = 'Todas';
+                    renderCategoriesUI();
+                    renderSites();
+                });
+                categoryFilterBar.appendChild(allPill);
+
+                savedCategories.forEach(cat => {
+                    const count = savedSites.filter(s => (s.category || 'Geral') === cat).length;
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = `cat-pill ${activeCategoryFilter === cat ? 'active' : ''}`;
+                    pill.innerHTML = `<span>${cat} (${count})</span>`;
+
+                    // Permite excluir categorias criadas pelo usuário (exceto "Geral")
+                    if (cat !== 'Geral') {
+                        const delSpan = document.createElement('span');
+                        delSpan.className = 'cat-del-x';
+                        delSpan.innerHTML = '&times;';
+                        delSpan.title = `Excluir categoria "${cat}"`;
+                        delSpan.addEventListener('click', async (e) => {
+                            e.stopPropagation();
+                            if (confirm(`Remover a categoria "${cat}"? Os sites dela irão para "Geral".`)) {
+                                savedCategories = savedCategories.filter(c => c !== cat);
+                                savedSites = savedSites.map(s => s.category === cat ? { ...s, category: 'Geral' } : s);
+                                if (activeCategoryFilter === cat) activeCategoryFilter = 'Todas';
+                                renderCategoriesUI();
+                                renderSites();
+                                await saveActiveVault();
+                            }
+                        });
+                        pill.appendChild(delSpan);
+                    }
+
+                    pill.addEventListener('click', () => {
+                        activeCategoryFilter = cat;
+                        renderCategoriesUI();
+                        renderSites();
+                    });
+
+                    categoryFilterBar.appendChild(pill);
+                });
+            }
+
+            // Abrir/Fechar Gaveta de Categoria
+            btnToggleCategory.addEventListener('click', () => {
+                addSiteDrawer.classList.add('hidden');
+                addCategoryDrawer.classList.toggle('hidden');
+                if (!addCategoryDrawer.classList.contains('hidden')) newCategoryName.focus();
+            });
+
+            btnCancelCategory.addEventListener('click', () => {
+                addCategoryDrawer.classList.add('hidden');
+                formAddCategory.reset();
+            });
+
+            formAddCategory.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const rawName = newCategoryName.value.trim();
+                if (!rawName) return;
+
+                const exists = savedCategories.some(c => c.toLowerCase() === rawName.toLowerCase());
+                if (exists) {
+                    alert('Essa categoria já existe.');
+                    return;
+                }
+
+                savedCategories.push(rawName);
+                formAddCategory.reset();
+                addCategoryDrawer.classList.add('hidden');
+                renderCategoriesUI();
+                await saveActiveVault();
+            });
+
+            // Abrir/Fechar Gaveta de Site
+            btnToggleAdd.addEventListener('click', () => {
+                addCategoryDrawer.classList.add('hidden');
+                addSiteDrawer.classList.toggle('hidden');
+                if (!addSiteDrawer.classList.contains('hidden')) inputSiteUrl.focus();
+            });
+
+            btnCancelAdd.addEventListener('click', () => {
+                addSiteDrawer.classList.add('hidden');
+                formAddSite.reset();
+            });
+
+            function extractSiteInfo(rawUrl, chosenCategory) {
+                let formattedUrl = rawUrl.trim();
+                if (!/^https?:\/\//i.test(formattedUrl)) {
+                    formattedUrl = 'https://' + formattedUrl;
+                }
+                const urlObj = new URL(formattedUrl);
+                const domain = urlObj.hostname.replace(/^www\./, '');
+                const baseName = domain.split('.')[0];
+                const siteName = baseName.charAt(0).toUpperCase() + baseName.slice(1);
+
+                return {
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    name: siteName,
+                    url: urlObj.href,
+                    domain: domain,
+                    category: chosenCategory || 'Geral'
+                };
+            }
+
+            formAddSite.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                try {
+                    const chosenCat = siteCategorySelect.value;
+                    const newSite = extractSiteInfo(inputSiteUrl.value, chosenCat);
+                    savedSites.unshift(newSite);
+                    formAddSite.reset();
+                    addSiteDrawer.classList.add('hidden');
+                    renderCategoriesUI();
+                    renderSites();
+                    await saveActiveVault();
+                } catch (error) {
+                    alert('Insira um link válido (ex: https://site.com.br).');
+                }
+            });
+
+            function renderSites() {
+                sitesGrid.innerHTML = '';
+                const filteredSites = activeCategoryFilter === 'Todas'
+                    ? savedSites
+                    : savedSites.filter(s => (s.category || 'Geral') === activeCategoryFilter);
+
+                siteCounter.textContent = `${filteredSites.length} ${filteredSites.length === 1 ? 'site' : 'sites'}`;
+
+                filteredSites.forEach(site => {
+                    const card = document.createElement('a');
+                    card.href = site.url;
+                    card.target = '_blank';
+                    card.rel = 'noopener noreferrer';
+                    card.className = 'site-card';
+
+                    const logoUrl = `https://www.google.com/s2/favicons?domain=${site.domain}&sz=64`;
+                    const catLabel = site.category || 'Geral';
+
+                    card.innerHTML = `
+                        <button type="button" class="btn-delete-site" title="Remover atalho">&times;</button>
+                        <div class="site-logo-wrapper">
+                            <img src="${logoUrl}" alt="${site.name}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><text y=%2218%22 font-size=%2218%22>🌐</text></svg>'">
+                        </div>
+                        <span class="site-name">${site.name}</span>
+                        <span class="site-cat-tag">${catLabel}</span>
+                    `;
+
+                    card.querySelector('.btn-delete-site').addEventListener('click', async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        savedSites = savedSites.filter(item => item.id !== site.id);
+                        renderCategoriesUI();
+                        renderSites();
+                        await saveActiveVault();
+                    });
+
+                    sitesGrid.appendChild(card);
+                });
+            }
+
+            // =================================================================
+            // 4. SINCRONIZAÇÃO OFFLINE ENTRE COFRES (SITES + CATEGORIAS)
+            // =================================================================
+            btnOpenSync.addEventListener('click', () => {
+                syncFeedback.classList.add('hidden');
+                syncModal.classList.remove('hidden');
+            });
+
+            btnCloseSync.addEventListener('click', () => {
+                syncModal.classList.add('hidden');
+            });
+
+            syncModal.addEventListener('click', (e) => {
+                if (e.target === syncModal) syncModal.classList.add('hidden');
+            });
+
+            btnCopyCurrentVault.addEventListener('click', async () => {
+                if (!masterPassword) return;
+                const currentEncrypted = await encryptVaultPayload({ categories: savedCategories, sites: savedSites }, masterPassword);
+                try {
+                    await navigator.clipboard.writeText(currentEncrypted);
+                    btnCopyCurrentVault.textContent = '✅ Código copiado!';
+                    setTimeout(() => {
+                        btnCopyCurrentVault.textContent = '📋 Copiar código criptografado deste cofre';
+                    }, 3000);
+                } catch (err) {
+                    syncPasteCode.value = currentEncrypted;
+                    syncPasteCode.select();
+                    alert('Código exibido na caixa abaixo. Copie manualmente.');
+                }
+            });
+
+            btnPickSyncFile.addEventListener('click', () => {
+                fallbackSyncInput.click();
+            });
+
+            fallbackSyncInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    syncPasteCode.value = ev.target.result;
+                    syncFileStatus.textContent = `Arquivo carregado: ${file.name}`;
+                    syncFileStatus.classList.add('ready');
+                };
+                reader.readAsText(file);
+            });
+
+            formSyncVault.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                syncFeedback.classList.add('hidden');
+
+                const externalCipher = syncPasteCode.value.trim();
+                const externalPwd = syncOtherPassword.value;
+
+                if (!externalCipher) {
+                    syncFeedback.textContent = 'Selecione outro arquivo de cofre ou cole o código.';
+                    syncFeedback.className = 'error-msg';
+                    syncFeedback.classList.remove('hidden');
+                    return;
+                }
+
+                try {
+                    const importedData = await decryptVaultPayload(externalCipher, externalPwd);
+
+                    // Mescla categorias novas
+                    importedData.categories.forEach(cat => {
+                        if (!savedCategories.some(c => c.toLowerCase() === cat.toLowerCase())) {
+                            savedCategories.push(cat);
+                        }
+                    });
+
+                    // Mescla sites novos sem duplicar
+                    const existingUrls = new Set(
+                        savedSites.map(s => s.url.replace(/\/+$/, '').toLowerCase())
+                    );
+
+                    let addedCount = 0;
+                    importedData.sites.forEach(item => {
+                        const normalized = item.url.replace(/\/+$/, '').toLowerCase();
+                        if (!existingUrls.has(normalized)) {
+                            existingUrls.add(normalized);
+                            savedSites.unshift({
+                                id: Date.now() + Math.floor(Math.random() * 10000),
+                                name: item.name,
+                                url: item.url,
+                                domain: item.domain,
+                                category: item.category || 'Geral'
+                            });
+                            addedCount++;
+                        }
+                    });
+
+                    renderCategoriesUI();
+                    renderSites();
+                    await saveActiveVault();
+
+                    syncOtherPassword.value = '';
+                    syncPasteCode.value = '';
+                    syncFileStatus.textContent = 'Nenhum arquivo selecionado';
+                    syncFileStatus.classList.remove('ready');
+
+                    syncFeedback.textContent = addedCount > 0
+                        ? `✅ Sincronizado! ${addedCount} ${addedCount === 1 ? 'novo site adicionado' : 'novos sites adicionados'}.`
+                        : '✅ Tudo atualizado! Nenhum site novo encontrado.';
+                    syncFeedback.className = 'success-msg';
+                    syncFeedback.classList.remove('hidden');
+                } catch (err) {
+                    syncFeedback.textContent = 'Senha do outro cofre incorreta ou código inválido.';
+                    syncFeedback.className = 'error-msg';
+                    syncFeedback.classList.remove('hidden');
+                }
+            });
+
+            // =================================================================
+            // 5. PESQUISA AVANÇADA (GOOGLE, BING, YANDEX)
+            // =================================================================
+            btnOpenSearch.addEventListener('click', () => {
+                searchModal.classList.remove('hidden');
+                inputSearchQuery.focus();
+            });
+
+            btnCloseModal.addEventListener('click', () => {
+                searchModal.classList.add('hidden');
+            });
+
+            searchModal.addEventListener('click', (e) => {
+                if (e.target === searchModal) searchModal.classList.add('hidden');
+            });
+
+            engineBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    engineBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    selectedEngine = btn.dataset.engine;
+                    inputSearchQuery.focus();
+                });
+            });
+
+            btnToggleExclusions.addEventListener('click', () => {
+                exclusionBox.classList.toggle('hidden');
+                btnToggleExclusions.classList.toggle('active');
+            });
+
+            formSearch.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const baseQuery = inputSearchQuery.value.trim();
+                if (!baseQuery) return;
+
+                let exclusions = [];
+                excludeCheckboxes.forEach(cb => {
+                    if (cb.checked) exclusions.push(`-site:${cb.value}`);
+                });
+
+                const customRaw = inputCustomExclude.value.trim();
+                if (customRaw) {
+                    customRaw.split(/[\s,]+/).forEach(site => {
+                        const cleanDomain = site.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '').trim();
+                        if (cleanDomain) exclusions.push(`-site:${cleanDomain}`);
+                    });
+                }
+
+                const finalQuery = [baseQuery, ...exclusions].join(' ');
+                const encodedQuery = encodeURIComponent(finalQuery);
+
+                const searchUrls = {
+                    google: `https://www.google.com/search?q=${encodedQuery}`,
+                    bing: `https://www.bing.com/search?q=${encodedQuery}`,
+                    yandex: `https://yandex.com/search/?text=${encodedQuery}`
+                };
+
+                window.open(searchUrls[selectedEngine], '_blank', 'noopener,noreferrer');
+            });
+
+            // Tenta detectar cofre.txt automaticamente na inicialização
+            tryAutoDetectRelativeRootVault();
+        });
+    </script>
+</body>
+</html>
