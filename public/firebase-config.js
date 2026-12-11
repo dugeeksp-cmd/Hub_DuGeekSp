@@ -102,6 +102,8 @@ export async function checkFirestoreConnectionHeartbeat() {
       { merge: true }
     );
     const snap = await getDoc(heartbeatRef);
+    // Verifica também leitura na coleção `cofres` para capturar bloqueios específicos de Security Rules
+    await getDocs(collection(db, VAULTS_COLLECTION));
     return {
       ok: true,
       exists: snap.exists(),
@@ -114,7 +116,7 @@ export async function checkFirestoreConnectionHeartbeat() {
         ? error.code
         : 'unknown';
     const message = error instanceof Error ? error.message : String(error);
-    console.warn(`Firestore heartbeat error [${code}]:`, message);
+    console.error(`Firestore heartbeat/cofres error [${code}]:`, message);
     return {
       ok: false,
       projectId: firebaseConfig.projectId,
@@ -239,6 +241,7 @@ export function subscribeFirestoreSyncStatus(onStatus) {
             ? error.code
             : 'unknown';
         const message = error instanceof Error ? error.message : String(error);
+        console.error(`Firestore onSnapshot error [${code}]:`, message);
         lastSnapshotInfo = {
           ...lastSnapshotInfo,
           hasServerContact: false,
@@ -249,8 +252,14 @@ export function subscribeFirestoreSyncStatus(onStatus) {
       }
     );
   } catch (error) {
-    lastSnapshotInfo.errorCode = 'init-error';
-    lastSnapshotInfo.errorMessage = error instanceof Error ? error.message : String(error);
+    const code =
+      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : 'init-error';
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Firestore init error [${code}]:`, message);
+    lastSnapshotInfo.errorCode = code;
+    lastSnapshotInfo.errorMessage = message;
     emit();
   }
 
@@ -381,6 +390,14 @@ export function subscribeHubStateInFirestore(onData, onErr) {
 // ============================================================================
 // OPERAÇÕES ISOLADAS DOS COFRES CRIPTOGRAFADOS (cofres/{nomeDoCofre}/...)
 // ============================================================================
+function buildVaultErrorWithCode(error, operationType, path) {
+  const info = handleFirestoreError(error, operationType, path);
+  console.error(`Firestore cofres [${info.code}] em ${path}:`, info.error);
+  const wrapped = new Error(info.error);
+  wrapped.code = info.code;
+  return wrapped;
+}
+
 export async function listVaultIdsInFirestore() {
   try {
     const snap = await getDocs(collection(db, VAULTS_COLLECTION));
@@ -398,87 +415,117 @@ export async function listVaultIdsInFirestore() {
     return { ok: true, ids, empty: ids.length === 0 };
   } catch (error) {
     const info = handleFirestoreError(error, OperationType.LIST, VAULTS_COLLECTION);
-    console.error(`Erro ao consultar coleção '${VAULTS_COLLECTION}' [${info.code}]:`, info.error);
+    console.error(`Firestore cofres [${info.code}] ao listar '${VAULTS_COLLECTION}':`, info.error);
     return { ok: false, ids: [], empty: true, code: info.code, error: info.error };
   }
 }
 
 export async function getVaultMetaFromFirestore(vaultName) {
-  const ref = doc(db, VAULTS_COLLECTION, vaultName);
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    return null;
+  const path = `${VAULTS_COLLECTION}/${vaultName}`;
+  try {
+    const ref = doc(db, VAULTS_COLLECTION, vaultName);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      return null;
+    }
+    const data = snap.data();
+    return {
+      vaultName: snap.id,
+      salt: data.salt,
+      verificador: data.verificador,
+      createdAt: data.createdAt || '',
+    };
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.GET, path);
   }
-  const data = snap.data();
-  return {
-    vaultName: snap.id,
-    salt: data.salt,
-    verificador: data.verificador,
-    createdAt: data.createdAt || '',
-  };
 }
 
 export async function createVaultMetaInFirestore(vaultName, meta) {
-  const ref = doc(db, VAULTS_COLLECTION, vaultName);
-  await setDoc(ref, {
-    vaultName,
-    salt: meta.salt,
-    verificador: meta.verificador,
-    createdAt: new Date().toISOString(),
-    updatedAt: serverTimestamp(),
-  });
+  const path = `${VAULTS_COLLECTION}/${vaultName}`;
+  try {
+    const ref = doc(db, VAULTS_COLLECTION, vaultName);
+    await setDoc(ref, {
+      vaultName,
+      salt: meta.salt,
+      verificador: meta.verificador,
+      createdAt: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.WRITE, path);
+  }
 }
 
 export function subscribeVaultSubcollectionInFirestore(vaultName, subcollectionName, onItems, onErr) {
-  const subRef = collection(db, VAULTS_COLLECTION, vaultName, subcollectionName);
-  return onSnapshot(
-    subRef,
-    { includeMetadataChanges: true },
-    (snapshot) => {
-      const items = [];
-      snapshot.forEach((docSnap) => {
-        items.push({
-          id: docSnap.id,
-          ...docSnap.data(),
+  const path = `${VAULTS_COLLECTION}/${vaultName}/${subcollectionName}`;
+  try {
+    const subRef = collection(db, VAULTS_COLLECTION, vaultName, subcollectionName);
+    return onSnapshot(
+      subRef,
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const items = [];
+        snapshot.forEach((docSnap) => {
+          items.push({
+            id: docSnap.id,
+            ...docSnap.data(),
+          });
         });
-      });
-      onItems(items);
-    },
-    (error) => {
-      const info = handleFirestoreError(
-        error,
-        OperationType.LIST,
-        `${VAULTS_COLLECTION}/${vaultName}/${subcollectionName}`
-      );
-      if (typeof onErr === 'function') onErr(info);
-    }
-  );
+        onItems(items);
+      },
+      (error) => {
+        const info = handleFirestoreError(error, OperationType.LIST, path);
+        console.error(`Firestore cofres onSnapshot [${info.code}] em ${path}:`, info.error);
+        if (typeof onErr === 'function') onErr(info);
+      }
+    );
+  } catch (error) {
+    const info = handleFirestoreError(error, OperationType.LIST, path);
+    console.error(`Firestore cofres subscribe [${info.code}] em ${path}:`, info.error);
+    if (typeof onErr === 'function') onErr(info);
+    return () => {};
+  }
 }
 
 export async function upsertVaultSubdocInFirestore(vaultName, subcollectionName, docId, payload) {
-  const ref = doc(db, VAULTS_COLLECTION, vaultName, subcollectionName, docId);
-  await setDoc(ref, {
-    ...stripUndefinedDeep(payload),
-    updatedAt: serverTimestamp(),
-  });
+  const path = `${VAULTS_COLLECTION}/${vaultName}/${subcollectionName}/${docId}`;
+  try {
+    const ref = doc(db, VAULTS_COLLECTION, vaultName, subcollectionName, docId);
+    await setDoc(ref, {
+      ...stripUndefinedDeep(payload),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.WRITE, path);
+  }
 }
 
 export async function deleteVaultSubdocInFirestore(vaultName, subcollectionName, docId) {
-  const ref = doc(db, VAULTS_COLLECTION, vaultName, subcollectionName, docId);
-  await deleteDoc(ref);
+  const path = `${VAULTS_COLLECTION}/${vaultName}/${subcollectionName}/${docId}`;
+  try {
+    const ref = doc(db, VAULTS_COLLECTION, vaultName, subcollectionName, docId);
+    await deleteDoc(ref);
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.DELETE, path);
+  }
 }
 
 export async function getAllVaultSubdocsFromFirestore(vaultName, subcollectionName) {
-  const subRef = collection(db, VAULTS_COLLECTION, vaultName, subcollectionName);
-  const snap = await getDocs(subRef);
-  const items = [];
-  snap.forEach((docSnap) => {
-    items.push({
-      id: docSnap.id,
-      ...docSnap.data(),
+  const path = `${VAULTS_COLLECTION}/${vaultName}/${subcollectionName}`;
+  try {
+    const subRef = collection(db, VAULTS_COLLECTION, vaultName, subcollectionName);
+    const snap = await getDocs(subRef);
+    const items = [];
+    snap.forEach((docSnap) => {
+      items.push({
+        id: docSnap.id,
+        ...docSnap.data(),
+      });
     });
-  });
-  return items;
+    return items;
+  } catch (error) {
+    throw buildVaultErrorWithCode(error, OperationType.LIST, path);
+  }
 }
 
 export async function signInWithFirebaseGooglePopup() {

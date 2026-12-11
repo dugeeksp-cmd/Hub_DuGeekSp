@@ -19,12 +19,14 @@ function formatFriendlyFirestoreDiagnostic(
   const normalizedCode = (code || '').toLowerCase();
   const normalizedMsg = (message || '').toLowerCase();
 
+  const safeCode = code || 'unknown';
+
   if (
     normalizedCode.includes('permission-denied') ||
     normalizedMsg.includes('permission-denied') ||
     normalizedMsg.includes('missing or insufficient permissions')
   ) {
-    return "Erro de Permissão (permission-denied): As regras de segurança do Cloud Firestore no console 'hub-dugeeksp' estão bloqueando leitura/gravação. Libere as regras na aba Firestore > Regras.";
+    return `Erro de Permissão [${safeCode === 'unknown' ? 'permission-denied' : safeCode}]: As regras de segurança do Cloud Firestore no console 'hub-dugeeksp' estão bloqueando leitura/gravação. Libere as regras na aba Firestore > Regras.`;
   }
 
   if (
@@ -33,7 +35,7 @@ function formatFriendlyFirestoreDiagnostic(
     normalizedMsg.includes('the client is offline') ||
     normalizedMsg.includes('failed-precondition')
   ) {
-    return "Banco Indisponível ou Não Criado: Verifique sua internet ou se o banco Cloud Firestore já foi ativado no console do projeto 'hub-dugeeksp'.";
+    return `Banco Indisponível [${safeCode === 'unknown' ? 'unavailable' : safeCode}]: Verifique sua internet ou se o banco Cloud Firestore já foi ativado no console do projeto 'hub-dugeeksp'.`;
   }
 
   if (
@@ -42,10 +44,8 @@ function formatFriendlyFirestoreDiagnostic(
     normalizedMsg.includes('api-key-not-valid') ||
     normalizedMsg.includes('invalid-api-key')
   ) {
-    return 'Chave de API Inválida: Confira as credenciais em firebase-config.js.';
+    return `Chave de API Inválida [${safeCode}]: Confira as credenciais em firebase-config.js.`;
   }
-
-  const safeCode = code || 'unknown';
   const safeMessage =
     message || 'Não foi possível completar o teste de leitura/gravação no Cloud Firestore.';
   return `Erro técnico [${safeCode}]: ${safeMessage}`;

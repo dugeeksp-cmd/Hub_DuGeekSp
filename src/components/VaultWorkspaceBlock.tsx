@@ -54,6 +54,7 @@ export const VaultWorkspaceBlock: React.FC<VaultWorkspaceBlockProps> = ({
   // Consulta automática à coleção `cofres` no Cloud Firestore
   const [checkingCloudVaults, setCheckingCloudVaults] = useState(true);
   const [cloudCheckError, setCloudCheckError] = useState('');
+  const [cloudCheckCode, setCloudCheckCode] = useState('');
   const [availableVaults, setAvailableVaults] = useState<string[]>([]);
   const [lockedMode, setLockedMode] = useState<LockedViewMode>('unlock');
 
@@ -82,11 +83,15 @@ export const VaultWorkspaceBlock: React.FC<VaultWorkspaceBlockProps> = ({
   const refreshCloudVaults = useCallback(async () => {
     setCheckingCloudVaults(true);
     setCloudCheckError('');
+    setCloudCheckCode('');
     try {
       const res = await VaultService.listVaults();
       if (!res.ok) {
+        const code = res.code || 'unknown';
+        console.error(`Erro ao consultar coleção 'cofres' [${code}]:`, res.error);
+        setCloudCheckCode(code);
         setCloudCheckError(
-          res.error || "Não foi possível consultar a coleção 'cofres' no Firestore."
+          res.error || `Erro [${code}] ao consultar a coleção 'cofres' no Firestore.`
         );
         return;
       }
@@ -101,6 +106,11 @@ export const VaultWorkspaceBlock: React.FC<VaultWorkspaceBlockProps> = ({
           res.ids.includes(DEFAULT_VAULT_NAME) ? DEFAULT_VAULT_NAME : res.ids[0]
         );
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("Exceção ao consultar coleção 'cofres':", err);
+      setCloudCheckCode('unknown');
+      setCloudCheckError(msg);
     } finally {
       setCheckingCloudVaults(false);
     }
@@ -322,9 +332,11 @@ export const VaultWorkspaceBlock: React.FC<VaultWorkspaceBlockProps> = ({
               ? `Aberto: ${unlockedVaultName}`
               : checkingCloudVaults
                 ? 'Verificando...'
-                : isFirstAccessEmpty && !cloudCheckError
-                  ? 'Primeiro Acesso'
-                  : `${availableVaults.length} ${availableVaults.length === 1 ? 'cofre' : 'cofres'}`}
+                : cloudCheckError
+                  ? `Erro: ${cloudCheckCode || 'firestore'}`
+                  : isFirstAccessEmpty
+                    ? 'Primeiro Acesso'
+                    : `${availableVaults.length} ${availableVaults.length === 1 ? 'cofre' : 'cofres'}`}
           </span>
           <span className="min-h-[40px] min-w-[40px] rounded-[10px] border border-[#dde5f0] bg-white flex items-center justify-center">
             <ChevronDown className="w-5 h-5 text-[#334155] qa-chevron" />
@@ -365,7 +377,10 @@ export const VaultWorkspaceBlock: React.FC<VaultWorkspaceBlockProps> = ({
                   >
                     <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="block">Erro ao conectar à coleção &apos;cofres&apos; no Firestore</strong>
+                      <strong className="block">
+                        Erro ao conectar à coleção &apos;cofres&apos; no Firestore
+                        {cloudCheckCode ? ` [${cloudCheckCode}]` : ''}
+                      </strong>
                       <span className="block mt-1 font-normal">{cloudCheckError}</span>
                     </div>
                   </div>

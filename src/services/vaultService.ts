@@ -53,11 +53,16 @@ let activeCryptoKey: CryptoKey | null = null;
 let activeUnsubscribers: (() => void)[] = [];
 const activeAudioObjectUrls = new Set<string>();
 
+function extractVaultErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+    return err.code;
+  }
+  return 'unknown';
+}
+
 function translateVaultFirestoreError(err: unknown): string {
-  const code =
-    err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
-      ? err.code.toLowerCase()
-      : '';
+  const rawCode = extractVaultErrorCode(err);
+  const code = rawCode.toLowerCase();
   const msg =
     err instanceof Error
       ? err.message
@@ -68,12 +73,12 @@ function translateVaultFirestoreError(err: unknown): string {
           : String(err ?? '');
 
   if (code.includes('permission-denied') || msg.toLowerCase().includes('permission-denied')) {
-    return "Erro de Permissão (permission-denied): As regras do Cloud Firestore no projeto 'hub-dugeeksp' estão bloqueando a coleção 'cofres'. Libere as regras na aba Firestore > Regras.";
+    return `Erro de Permissão [${rawCode === 'unknown' ? 'permission-denied' : rawCode}]: As regras de segurança do Cloud Firestore em 'hub-dugeeksp' estão bloqueando a coleção 'cofres'. Libere as regras na aba Firestore > Regras.`;
   }
   if (code.includes('unavailable') || msg.toLowerCase().includes('the client is offline')) {
-    return 'Firestore indisponível ou navegador offline. Verifique sua conexão com a internet.';
+    return `Falha de Rede [${rawCode === 'unknown' ? 'unavailable' : rawCode}]: Firestore indisponível ou navegador offline. Verifique sua conexão com a internet.`;
   }
-  return code ? `Erro Firestore [${code}]: ${msg}` : msg || 'Erro ao acessar o cofre no Cloud Firestore.';
+  return `Erro Firestore [${rawCode}]: ${msg || 'Falha ao acessar a coleção cofres.'}`;
 }
 
 async function decryptCollectionRecords<T>(
@@ -421,11 +426,17 @@ export const VaultService = {
     if (!bridge) {
       throw new Error('Firebase indisponível.');
     }
-    const encryptedPayload = await VaultCryptoService.encryptJson(activeCryptoKey, item);
-    await bridge.upsertVaultSubdocInFirestore(activeVaultName, subcollection, item.id, {
-      encryptedPayload,
-      ...(extraMeta || {}),
-    });
+    try {
+      const encryptedPayload = await VaultCryptoService.encryptJson(activeCryptoKey, item);
+      await bridge.upsertVaultSubdocInFirestore(activeVaultName, subcollection, item.id, {
+        encryptedPayload,
+        ...(extraMeta || {}),
+      });
+    } catch (err) {
+      const code = extractVaultErrorCode(err);
+      console.error(`Falha ao gravar em cofres/${activeVaultName}/${subcollection} [${code}]:`, err);
+      throw new Error(translateVaultFirestoreError(err));
+    }
   },
 
   async deleteDoc(subcollection: VaultSubcollectionName, id: string): Promise<void> {
@@ -436,7 +447,13 @@ export const VaultService = {
     if (!bridge) {
       throw new Error('Firebase indisponível.');
     }
-    await bridge.deleteVaultSubdocInFirestore(activeVaultName, subcollection, id);
+    try {
+      await bridge.deleteVaultSubdocInFirestore(activeVaultName, subcollection, id);
+    } catch (err) {
+      const code = extractVaultErrorCode(err);
+      console.error(`Falha ao excluir em cofres/${activeVaultName}/${subcollection} [${code}]:`, err);
+      throw new Error(translateVaultFirestoreError(err));
+    }
   },
 
   saveSite(site: VaultSite): Promise<void> {
