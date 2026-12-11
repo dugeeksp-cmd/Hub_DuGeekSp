@@ -1,0 +1,229 @@
+{
+  "projects": [
+    {
+      "id": "tut_comandos_linux",
+      "title": "Guia Prático de Comandos Linux (Ubuntu & Debian)",
+      "subtitle": "/tutoriais/comandos-linux.html",
+      "description": "Manual interativo completo com comandos essenciais do terminal, APT, rsync, systemd, pendrive bootável e atalhos para iniciantes.",
+      "url": "/tutoriais/comandos-linux.html",
+      "admin_url": "",
+      "type": "Tutorial",
+      "tags": [
+        "Tutorial",
+        "Linux",
+        "Ubuntu",
+        "Terminal"
+      ],
+      "icon": "terminal",
+      "logo_url": "",
+      "visibility": "public",
+      "origin": "auto",
+      "folder": "tutoriais",
+      "notes": "Guia anexado e integrado diretamente em /tutoriais/comandos-linux.html.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    },
+    {
+      "id": "tut_deploy_ftp",
+      "title": "Guia Rápido: Deploy FTP & Permissões PHP 8+",
+      "subtitle": "/tutoriais/guia-deploy-ftp.html",
+      "description": "Checklist prático de publicação via FTP em hospedagem compartilhada Apache/Nginx e proteção de arquivos JSON.",
+      "url": "/tutoriais/guia-deploy-ftp.html",
+      "admin_url": "",
+      "type": "Tutorial",
+      "tags": [
+        "Tutorial",
+        "FTP",
+        "PHP"
+      ],
+      "icon": "book",
+      "logo_url": "",
+      "visibility": "public",
+      "origin": "auto",
+      "folder": "tutoriais",
+      "notes": "Referência rápida para deploy de projetos PHP.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    },
+    {
+      "id": "sys_portal_dugeek",
+      "title": "Portal do Cliente DuGeekSP",
+      "subtitle": "/sistemas/portal-dugeek/",
+      "description": "Central de acompanhamento de entregas, cronogramas e homologação de projetos web DuGeekSP.",
+      "url": "/sistemas/portal-dugeek/",
+      "admin_url": "",
+      "type": "Sistema",
+      "tags": [
+        "Portal",
+        "Sistema",
+        "Web"
+      ],
+      "icon": "globe",
+      "logo_url": "/sistemas/portal-dugeek/logo.svg",
+      "visibility": "public",
+      "origin": "auto",
+      "folder": "sistemas",
+      "notes": "Portal principal com logotipo SVG próprio.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    },
+    {
+      "id": "sys_erp_financeiro",
+      "title": "Gestor Financeiro & Contratos",
+      "subtitle": "/sistemas/erp-financeiro/",
+      "description": "Módulo financeiro interno para controle de contratos recorrentes, faturas e painel staff administrativo.",
+      "url": "/sistemas/erp-financeiro/",
+      "admin_url": "/sistemas/erp-financeiro/admin/",
+      "type": "Sistema",
+      "tags": [
+        "Financeiro",
+        "Sistema",
+        "PHP"
+      ],
+      "icon": "database",
+      "logo_url": "",
+      "visibility": "public",
+      "origin": "auto",
+      "folder": "sistemas",
+      "notes": "Painel administrativo acessível em /sistemas/erp-financeiro/admin/.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    },
+    {
+      "id": "cli_portal_alpha",
+      "title": "Portal Cliente Alpha",
+      "subtitle": "/clientes/portal-cliente-alpha/",
+      "description": "Ambiente exclusivo do cliente Alpha com entregas visuais, protótipos aprovados e relatórios mensais.",
+      "url": "/clientes/portal-cliente-alpha/",
+      "admin_url": "",
+      "type": "Cliente",
+      "tags": [
+        "Cliente",
+        "Portal",
+        "Web"
+      ],
+      "icon": "briefcase",
+      "logo_url": "",
+      "visibility": "public",
+      "origin": "auto",
+      "folder": "clientes",
+      "notes": "Portal publicado para validação do cliente Alpha.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    },
+    {
+      "id": "sys_landing_staging",
+      "title": "Landing Page — Lançamento Q4 (Staging)",
+      "subtitle": "/sistemas/landing-produto-novo/",
+      "description": "Página de lançamento em fase final de revisão de copy e performance antes da publicação na vitrine.",
+      "url": "/sistemas/landing-produto-novo/",
+      "admin_url": "",
+      "type": "Sistema",
+      "tags": [
+        "Web",
+        "Sistema"
+      ],
+      "icon": "code",
+      "logo_url": "",
+      "visibility": "private",
+      "origin": "auto",
+      "folder": "sistemas",
+      "notes": "Mantido oculto/privado até aprovação final.",
+      "exists_on_disk": true,
+      "created_at": "2026-11-18 04:08:42",
+      "updated_at": "2026-11-18 04:08:42"
+    }
+  ],
+  "tags": [
+    "Cliente",
+    "Financeiro",
+    "FTP",
+    "Linux",
+    "PHP",
+    "Portal",
+    "Sistema",
+    "Terminal",
+    "Tutorial",
+    "Ubuntu",
+    "Web"
+  ],
+  "settings": {
+    "logo_path": "/src/assets/images/dugeeksp_logo_1794973509017.jpg",
+    "favicon_path": "/src/assets/images/dugeeksp_logo_1794973509017.jpg",
+    "password_hash": "6dde5e99d820ab34daf5316515627d5c686343f0704ecfebdc92927742652071",
+    "last_sync": "2026-11-18 04:08:58"
+  },
+  "lastScan": {
+    "timestamp": "2026-11-18 04:08:58",
+    "status": "Concluída com sucesso",
+    "totalFound": 6,
+    "newlyImported": 0
+  },
+  "scanHistory": [
+    {
+      "id": "log_1794974938042",
+      "timestamp": "2026-11-18 04:08:58",
+      "foldersScanned": [
+        "/sistemas/",
+        "/tutoriais/",
+        "/clientes/"
+      ],
+      "totalFound": 6,
+      "newlyImported": 0,
+      "status": "Concluída",
+      "details": [
+        "[OK] /tutoriais/comandos-linux.html — Sincronizado.",
+        "[OK] /tutoriais/guia-deploy-ftp.html — Sincronizado.",
+        "[OK] /sistemas/erp-financeiro/ — Sincronizado.",
+        "[OK] /sistemas/landing-produto-novo/ — Sincronizado.",
+        "[OK] /sistemas/portal-dugeek/ — Sincronizado.",
+        "[OK] /clientes/portal-cliente-alpha/ — Sincronizado."
+      ]
+    },
+    {
+      "id": "log_1794974922827",
+      "timestamp": "2026-11-18 04:08:42",
+      "foldersScanned": [
+        "/sistemas/",
+        "/tutoriais/",
+        "/clientes/"
+      ],
+      "totalFound": 6,
+      "newlyImported": 0,
+      "status": "Concluída",
+      "details": [
+        "[OK] /tutoriais/comandos-linux.html — Sincronizado.",
+        "[OK] /tutoriais/guia-deploy-ftp.html — Sincronizado.",
+        "[OK] /sistemas/erp-financeiro/ — Sincronizado.",
+        "[OK] /sistemas/landing-produto-novo/ — Sincronizado.",
+        "[OK] /sistemas/portal-dugeek/ — Sincronizado.",
+        "[OK] /clientes/portal-cliente-alpha/ — Sincronizado."
+      ]
+    },
+    {
+      "id": "log_init",
+      "timestamp": "2026-11-18 04:08:42",
+      "foldersScanned": [
+        "/sistemas/",
+        "/tutoriais/",
+        "/clientes/"
+      ],
+      "totalFound": 6,
+      "newlyImported": 6,
+      "status": "Concluída",
+      "details": [
+        "[NOVO] /tutoriais/comandos-linux.html — Guia Prático de Comandos Linux integrado.",
+        "[NOVO] /tutoriais/guia-deploy-ftp.html — Guia de Deploy FTP integrado.",
+        "[NOVO] /sistemas/portal-dugeek/ — Portal do Cliente DuGeekSP.",
+        "[NOVO] /sistemas/erp-financeiro/ — Gestor Financeiro & Contratos.",
+        "[NOVO] /clientes/portal-cliente-alpha/ — Portal Cliente Alpha.",
+        "[NOVO] /sistemas/landing-produto-novo/ — Staging (Oculto)."
+      ]
+    }
+  ]
+}

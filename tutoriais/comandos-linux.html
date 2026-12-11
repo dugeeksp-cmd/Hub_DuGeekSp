@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia Prático Completo de Linux — Linux Mint, Ubuntu & Debian</title>
+    <!-- Carregando Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuração de cores e fontes do Tailwind -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        ubuntu: {
+                            orange: '#E95420',
+                            light: '#F47421',
+                            aubergine: '#77216F',
+                        },
+                        terminal: {
+                            bg: '#0D1117',
+                            header: '#161B22',
+                            green: '#3FB950',
+                            border: '#30363D'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Importando fontes Inter e JetBrains Mono do Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Estilos customizados para transições suaves de sanfona e barra de rolagem */
+        body {
+            background-color: #090D16;
+            color: #E2E8F0;
+            scroll-behavior: smooth;
+        }
+
+        /* Animação fluida para abertura/fechamento das sanfonas */
+        .accordion-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .accordion-item.active > .accordion-content {
+            grid-template-rows: 1fr;
+        }
+
+        .accordion-inner {
+            overflow: hidden;
+        }
+
+        /* Rotação da seta indicadora */
+        .accordion-chevron {
+            transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .accordion-item.active > .accordion-header .accordion-chevron {
+            transform: rotate(180deg);
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0F172A;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-ubuntu-orange selection:text-white pb-16">
+
+    <!-- Cabeçalho Principal -->
+    <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 shadow-lg">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <!-- Título e Logo -->
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-ubuntu-orange to-rose-600 flex items-center justify-center shadow-lg shadow-ubuntu-orange/20 shrink-0">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight">Guia Prático de Linux</h1>
+                            <span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Ubuntu / Debian</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-400">Manual interativo de comandos, administração e tutoriais</p>
+                    </div>
+                </div>
+
+                <!-- Controles Rápidos (Expandir/Recolher Tudo) -->
+                <div class="flex items-center gap-2 self-start md:self-auto">
+                    <button onclick="toggleAllAccordions(true)" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                        Expandir Módulos
+                    </button>
+                    <button onclick="toggleAllAccordions(false)" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                        Recolher Tudo
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Busca / Filtro em Tempo Real -->
+            <div class="mt-4 relative">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </div>
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Filtrar comandos ou tópicos (ex: rsync, apt, chmod, pendrive, systemctl, sudo)..." 
+                    class="w-full pl-11 pr-10 py-2.5 bg-slate-900 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-ubuntu-orange focus:ring-2 focus:ring-ubuntu-orange/20 transition"
+                >
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-white cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5" id="guideContainer">
+
+        <!-- Banner de Dica de Uso -->
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800/80 border border-slate-800 flex items-start gap-3.5">
+            <div class="p-2 rounded-lg bg-ubuntu-orange/15 text-ubuntu-orange shrink-0 mt-0.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </div>
+            <div class="text-sm text-slate-300 leading-relaxed">
+                <strong class="text-white font-semibold">Como usar este guia:</strong> Clique em qualquer módulo principal abaixo para expandir seu conteúdo. Dentro de cada módulo existem <span class="text-ubuntu-light font-medium">sub-camadas interativas</span> com exemplos reais e explicações detalhadas. Use o botão <span class="px-1.5 py-0.5 text-xs font-mono bg-slate-950 border border-slate-700 rounded text-emerald-400">Copiar</span> para colar direto no seu terminal (<kbd class="px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded">Ctrl</kbd> + <kbd class="px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded">Shift</kbd> + <kbd class="px-1.5 py-0.5 text-xs bg-slate-800 border border-slate-700 rounded">V</kbd>).
+            </div>
+        </div>
+
+        <!-- Mensagem quando a busca não encontra resultados -->
+        <div id="noResultsMessage" class="hidden text-center py-12 px-4 rounded-2xl bg-slate-900/50 border border-slate-800">
+            <svg class="w-12 h-12 text-slate-600 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <h3 class="text-base font-semibold text-white">Nenhum comando ou tópico encontrado</h3>
+            <p class="text-sm text-slate-400 mt-1">Tente buscar por outro termo ou limpe o filtro acima.</p>
+            <button onclick="clearSearch()" class="mt-4 px-4 py-2 text-xs font-semibold rounded-xl bg-ubuntu-orange hover:bg-ubuntu-light text-white transition cursor-pointer">
+                Limpar Busca
+            </button>
+        </div>
+
+        <!-- =====================================================================
+             MÓDULO 1: COMANDOS BÁSICOS ESSENCIAIS DO TERMINAL
+             ===================================================================== -->
+        <section class="accordion-item active module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="comandos basicos terminal navegacao pwd ls cd arquivos mkdir touch cp mv rm visualizacao cat less head tail permissoes chmod chown sudo superusuario clear history seta">
+            <button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+                <div class="flex items-center gap-3.5">
+                    <span class="w-9 h-9 rounded-xl bg-ubuntu-orange/15 text-ubuntu-orange border border-ubuntu-orange/30 flex items-center justify-center font-bold text-sm shrink-0">01</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Comandos Básicos Essenciais do Terminal</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Os comandos que todo usuário Linux usa diariamente para navegar e gerenciar arquivos</p>
+                    </div>
+                </div>
+                <svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+
+            <div class="accordion-content">
+                <div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-6">
+                    
+                    <!-- Categoria 1.1: Navegação -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ubuntu-light flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-ubuntu-orange"></span>
+                            Navegação no Sistema de Arquivos
+                        </h3>
+                        <div class="space-y-2" id="cmd-group-nav"></div>
+                    </div>
+
+                    <!-- Categoria 1.2: Manipulação de Arquivos e Pastas -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ubuntu-light flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-ubuntu-orange"></span>
+                            Manipulação de Arquivos e Pastas
+                        </h3>
+                        <div class="space-y-2" id="cmd-group-files"></div>
+                    </div>
+
+                    <!-- Categoria 1.3: Visualização de Conteúdo -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ubuntu-light flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-ubuntu-orange"></span>
+                            Leitura e Visualização de Arquivos
+                        </h3>
+                        <div class="space-y-2" id="cmd-group-view"></div>
+                    </div>
+
+                    <!-- Categoria 1.4: Permissões e Superusuário -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ubuntu-light flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-ubuntu-orange"></span>
+                            Permissões e Privilégios de Administrador
+                        </h3>
+                        <div class="space-y-2" id="cmd-group-perm"></div>
+                    </div>
+
+                    <!-- Categoria 1.5: Limpeza e Histórico -->
+                    <div class="space-y-2.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ubuntu-light flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-ubuntu-orange"></span>
+                            Limpeza e Histórico do Terminal
+                        </h3>
+                        <div class="space-y-2" id="cmd-group-hist"></div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             MÓDULO 2: ATUALIZAÇÃO DO SISTEMA E INSTALAÇÃO DE PROGRAMAS
+             ===================================================================== -->
+        <section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="atualizacao instalacao programas apt update upgrade install remove autoremove dpkg deb snap flatpak pacotes">
+            <button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+                <div class="flex items-center gap-3.5">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">02</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Atualização do Sistema e Instalação de Programas</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Como manter o Ubuntu/Debian atualizado e instalar aplicativos via APT, .deb, Snap e Flatpak</p>
+                    </div>
+                </div>
+                <svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+
+            <div class="accordion-content">
+                <div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-4">
+                    
+                    <!-- Sub-sanfona: Diferença entre update e upgrade -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="diferenca apt update upgrade atualizar sistema">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Conceito</span>
+                                <span class="text-sm font-semibold text-white">Qual a diferença entre <code class="text-emerald-400">apt update</code> e <code class="text-emerald-400">apt upgrade</code>?</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3">
+                                <p>No Ubuntu e Debian, atualizar o sistema sempre acontece em <strong class="text-white">duas etapas</strong>:</p>
+                                <ul class="list-disc pl-5 space-y-1.5 text-slate-300">
+                                    <li><code class="text-emerald-400 font-mono">sudo apt update</code>: Apenas <strong>consulta a lista</strong> de novidades nos servidores (repositórios). Ele não instala nada, apenas verifica quais programas têm versões novas disponíveis.</li>
+                                    <li><code class="text-emerald-400 font-mono">sudo apt upgrade</code>: Efetivamente <strong>baixa e instala</strong> as atualizações encontradas pelo comando anterior.</li>
+                                </ul>
+                                <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                    <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                        <span class="text-xs font-mono text-slate-400">Atualização completa recomendada (dois comandos juntos)</span>
+                                        <button type="button" onclick="copyCommand(this)" data-cmd="sudo apt update && sudo apt upgrade -y" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                    </div>
+                                    <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo apt update && sudo apt upgrade -y</pre>
+                                </div>
+                                <p class="text-xs text-slate-400">💡 O <code class="text-slate-200">&&</code> diz ao terminal: "só execute o upgrade se o update der certo". O <code class="text-slate-200">-y</code> responde "Sim" automaticamente para a confirmação.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona: Instalar, Remover e Limpar Pacotes -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="instalar remover limpar programas apt install remove autoremove">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">APT</span>
+                                <span class="text-sm font-semibold text-white">Instalar, Desinstalar e Limpar Sobras de Programas</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-4">
+                                <div>
+                                    <p class="font-medium text-white mb-1.5">1. Instalar um programa (exemplo: VLC ou htop):</p>
+                                    <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                        <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                            <span class="text-xs font-mono text-slate-400">Instalação via repositório oficial</span>
+                                            <button type="button" onclick="copyCommand(this)" data-cmd="sudo apt install nome-do-programa" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                        </div>
+                                        <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo apt install nome-do-programa</pre>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <p class="font-medium text-white mb-1.5">2. Remover um programa:</p>
+                                    <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                        <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                            <span class="text-xs font-mono text-slate-400">Desinstalação</span>
+                                            <button type="button" onclick="copyCommand(this)" data-cmd="sudo apt remove nome-do-programa" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                        </div>
+                                        <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo apt remove nome-do-programa</pre>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <p class="font-medium text-white mb-1.5">3. Limpar dependências órfãs (libera espaço em disco):</p>
+                                    <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                        <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                            <span class="text-xs font-mono text-slate-400">Boas práticas de limpeza</span>
+                                            <button type="button" onclick="copyCommand(this)" data-cmd="sudo apt autoremove -y" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                        </div>
+                                        <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo apt autoremove -y</pre>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona: Pacotes .deb -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="pacotes deb instalar baixados internet dpkg google chrome">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">.DEB</span>
+                                <span class="text-sm font-semibold text-white">Instalar Programas Baixados da Internet (arquivos <code class="text-amber-400">.deb</code>)</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3">
+                                <p>Quando você baixa um instalador no site oficial (como Google Chrome, VS Code ou Steam), ele vem no formato <code class="text-amber-400">.deb</code> (equivalente ao <code class="text-slate-400">.exe</code> do Windows). Entre na pasta <code class="text-slate-200">Downloads</code> e instale assim:</p>
+                                <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                    <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                        <span class="text-xs font-mono text-slate-400">Método clássico com dpkg + correção de dependências</span>
+                                        <button type="button" onclick="copyCommand(this)" data-cmd="sudo dpkg -i arquivo.deb && sudo apt install -f" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                    </div>
+                                    <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo dpkg -i arquivo.deb && sudo apt install -f</pre>
+                                </div>
+                                <p class="text-xs text-slate-400">💡 <strong>Dica moderna:</strong> Você também pode rodar <code class="text-emerald-400">sudo apt install ./arquivo.deb</code> (note o <code class="text-slate-200">./</code> antes do nome), que já baixa as dependências automaticamente!</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona: Snap e Flatpak -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="snap flatpak pacotes universais loja">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">Universais</span>
+                                <span class="text-sm font-semibold text-white">Introdução Rápida: Snap e Flatpak</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3">
+                                <p><strong class="text-white">Snap</strong> e <strong class="text-white">Flatpak</strong> são formatos de pacotes universais que trazem todas as bibliotecas embutidas (funcionam isolados e não quebram o sistema).</p>
+                                <div class="grid sm:grid-cols-2 gap-3">
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                                        <div class="text-xs font-bold text-ubuntu-light uppercase">Snap (Nativo no Ubuntu)</div>
+                                        <div class="terminal-box rounded-lg bg-terminal-bg border border-terminal-border overflow-hidden">
+                                            <div class="px-2.5 py-1.5 bg-terminal-header border-b border-terminal-border flex justify-between items-center">
+                                                <span class="text-[11px] font-mono text-slate-400">Instalar Snap</span>
+                                                <button type="button" onclick="copyCommand(this)" data-cmd="sudo snap install spotify" class="copy-btn px-2 py-0.5 text-[11px] font-mono rounded bg-slate-800 text-emerald-400 cursor-pointer">Copiar</button>
+                                            </div>
+                                            <pre class="p-2.5 text-xs font-mono text-emerald-400 overflow-x-auto">sudo snap install spotify</pre>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                                        <div class="text-xs font-bold text-sky-400 uppercase">Flatpak (Flathub)</div>
+                                        <div class="terminal-box rounded-lg bg-terminal-bg border border-terminal-border overflow-hidden">
+                                            <div class="px-2.5 py-1.5 bg-terminal-header border-b border-terminal-border flex justify-between items-center">
+                                                <span class="text-[11px] font-mono text-slate-400">Instalar Flatpak</span>
+                                                <button type="button" onclick="copyCommand(this)" data-cmd="flatpak install flathub com.obsproject.Studio" class="copy-btn px-2 py-0.5 text-[11px] font-mono rounded bg-slate-800 text-emerald-400 cursor-pointer">Copiar</button>
+                                            </div>
+                                            <pre class="p-2.5 text-xs font-mono text-emerald-400 overflow-x-auto">flatpak install flathub com.obsproject.Studio</pre>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             MÓDULO 3: TUTORIAIS PRÁTICOS DESTA SESSÃO (PASSO A PASSO)
+             ===================================================================== -->
+        <section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="tutoriais praticos rsync transferencia backup continuar interrompida systemctl input-remapper kill htop servicos pendrive bootavel tails discos gnome disks restaurar imagem">
+            <button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+                <div class="flex items-center gap-3.5">
+                    <span class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/30 flex items-center justify-center font-bold text-sm shrink-0">03</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">Tutoriais Práticos desta Sessão (Passo a Passo)</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Backup seguro com rsync, parada de serviços travados e criação de pendrive bootável</p>
+                    </div>
+                </div>
+                <svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+
+            <div class="accordion-content">
+                <div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-4">
+
+                    <!-- Sub-sanfona A: Transferência e Backup Seguro com rsync -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="rsync transferencia backup seguro continuar onde parou avh progress">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">Tutorial A</span>
+                                <span class="text-sm font-semibold text-white">Transferência e Backup Seguro com <code class="text-sky-400">rsync</code></span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3.5">
+                                <p>Diferente do comando <code class="text-slate-200">cp</code> comum, o <strong class="text-white">rsync</strong> compara a origem e o destino. Se a cópia for interrompida (fechar o terminal, acabar a energia ou reiniciar), basta rodar o mesmo comando novamente que ele <strong class="text-emerald-400">continua exatamente de onde parou</strong>, sem copiar de novo o que já foi transferido.</p>
+                                
+                                <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                    <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                        <span class="text-xs font-mono text-slate-400">Sintaxe padrão com barra de progresso e retomada</span>
+                                        <button type="button" onclick="copyCommand(this)" data-cmd="rsync -avh --progress /caminho/origem/ /caminho/destino/" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                    </div>
+                                    <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">rsync -avh --progress /caminho/origem/ /caminho/destino/</pre>
+                                </div>
+
+                                <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2 text-xs sm:text-sm">
+                                    <div class="font-semibold text-white">O que cada parâmetro significa:</div>
+                                    <ul class="space-y-1 text-slate-300">
+                                        <li><code class="text-sky-400 font-mono">-a</code> (Archive): Copia subpastas recursivamente e preserva permissões, datas e links.</li>
+                                        <li><code class="text-sky-400 font-mono">-v</code> (Verbose): Mostra no terminal o nome de cada arquivo que está sendo copiado.</li>
+                                        <li><code class="text-sky-400 font-mono">-h</code> (Human-readable): Exibe tamanhos em MB e GB fáceis de ler.</li>
+                                        <li><code class="text-sky-400 font-mono">--progress</code>: Mostra a porcentagem e velocidade de transferência em tempo real.</li>
+                                    </ul>
+                                    <p class="text-xs text-amber-300/90 pt-1">⚠️ <strong>Atenção à barra final <code class="font-mono">/</code> na origem:</strong> <code class="font-mono">/origem/</code> copia o <em>conteúdo</em> de dentro da pasta. Sem a barra (<code class="font-mono">/origem</code>), ele cria a pasta inteira dentro do destino.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona B: Gerenciamento de Serviços e Resolução de Problemas -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="gerenciamento servicos resolucao problemas systemctl disable now input-remapper kill htop encerrar sessao">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">Tutorial B</span>
+                                <span class="text-sm font-semibold text-white">Gerenciamento de Serviços e Resolução de Problemas (como o <code class="text-rose-400">input-remapper</code>)</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-4">
+                                <p>Quando um programa de segundo plano (daemon/serviço) trava o mouse, teclado ou atalhos — como aconteceu com o mapeamento preso do <strong class="text-white">Input Remapper</strong> — você pode pará-lo imediatamente pelo terminal sem precisar reiniciar o computador inteiro:</p>
+
+                                <div class="space-y-2">
+                                    <div class="text-xs font-semibold text-white uppercase tracking-wide">Passo 1: Parar o serviço imediatamente e impedir que inicie sozinho</div>
+                                    <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                        <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                            <span class="text-xs font-mono text-slate-400">Desativa e encerra o serviço no systemd</span>
+                                            <button type="button" onclick="copyCommand(this)" data-cmd="sudo systemctl disable --now input-remapper" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                        </div>
+                                        <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">sudo systemctl disable --now input-remapper</pre>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="text-xs font-semibold text-white uppercase tracking-wide">Passo 2: Forçar o encerramento de um aplicativo travado</div>
+                                    <p class="text-xs text-slate-400">Se a janela gráfica continuar aberta ou travada, você pode encerrar pelo nome com <code class="text-slate-200">pkill</code> ou abrir o monitor interativo <code class="text-slate-200">htop</code>:</p>
+                                    <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                        <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                            <span class="text-xs font-mono text-slate-400">Encerrar processo pelo nome ou abrir monitor</span>
+                                            <button type="button" onclick="copyCommand(this)" data-cmd="pkill -f input-remapper" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                        </div>
+                                        <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">pkill -f input-remapper</pre>
+                                    </div>
+                                </div>
+
+                                <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300">
+                                    <strong class="text-white">E se o teclado/mouse continuar preso?</strong> Encerre a sessão gráfica (Logout) e faça login novamente. Isso reinicia apenas a interface visual sem precisar desligar o PC.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona C: Criando Pendrive Bootável Nativamente -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="pendrive bootavel tails os discos gnome disks restaurar imagem disco rufus">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Tutorial C</span>
+                                <span class="text-sm font-semibold text-white">Criando Pendrive Bootável (ex: Tails OS) Nativamente sem Programas Extras</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3.5">
+                                <p>No Ubuntu, você <strong class="text-white">não precisa baixar Rufus, Etcher ou programas de terceiros</strong>. O próprio sistema já vem com o utilitário nativo <strong class="text-emerald-400">Discos (GNOME Disks)</strong> que grava imagens <code class="text-slate-200">.img</code> e <code class="text-slate-200">.iso</code> direto no pendrive:</p>
+                                
+                                <ol class="space-y-2.5 list-decimal pl-5 text-slate-300">
+                                    <li>Conecte o pendrive (mínimo 8 GB para sistemas como o <strong>Tails OS</strong>).</li>
+                                    <li>Abra o menu de aplicativos do Ubuntu e procure por <strong class="text-white">Discos</strong> (ou <em>Disks</em>).</li>
+                                    <li>Na barra lateral esquerda, clique para selecionar o seu <strong class="text-white">Pendrive</strong> (confira o tamanho para não confundir com o HD/SSD do computador!).</li>
+                                    <li>Clique no botão de menu de <strong class="text-white">três pontinhos (⋮)</strong> no canto superior direito da janela (ou no ícone de engrenagem).</li>
+                                    <li>Escolha a opção <strong class="text-emerald-400">Restaurar Imagem de Disco...</strong> (<em>Restore Disk Image</em>).</li>
+                                    <li>Selecione o arquivo <code class="text-slate-200">.img</code> ou <code class="text-slate-200">.iso</code> já verificado, clique em <strong class="text-white">Iniciar Restauração</strong> e digite sua senha.</li>
+                                </ol>
+
+                                <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                    <div class="px-3.5 py-2 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                        <span class="text-xs font-mono text-slate-400">Dica: Você também pode abrir o aplicativo Discos pelo terminal</span>
+                                        <button type="button" onclick="copyCommand(this)" data-cmd="gnome-disks" class="copy-btn px-2.5 py-1 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                    </div>
+                                    <pre class="p-3.5 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">gnome-disks</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             MÓDULO 4: O QUE TODO INICIANTE PRECISA SABER SOBRE O LINUX
+             ===================================================================== -->
+        <section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="iniciante estrutura diretorios raiz home etc dev root usuario comum repositorios dicas ouro tab autocompletar ctrl c ctrl shift v">
+            <button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+                <div class="flex items-center gap-3.5">
+                    <span class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center justify-center font-bold text-sm shrink-0">04</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white">O Que Todo Iniciante Precisa Saber sobre o Linux</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Estrutura de pastas, segurança root, repositórios e atalhos de produtividade no terminal</p>
+                    </div>
+                </div>
+                <svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </button>
+
+            <div class="accordion-content">
+                <div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-4">
+
+                    <!-- Sub-sanfona: Estrutura de Diretórios -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="estrutura diretorios pastas / /home /etc /dev /media">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">Pastas</span>
+                                <span class="text-sm font-semibold text-white">Estrutura de Diretórios (<code class="text-amber-400">/</code>, <code class="text-amber-400">/home</code>, <code class="text-amber-400">/etc</code>, <code class="text-amber-400">/dev</code>)</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3">
+                                <p>No Linux não existem letras de unidade como <code class="text-slate-400">C:\</code> ou <code class="text-slate-400">D:\</code>. Tudo começa em uma única raiz chamada <code class="text-amber-400 font-bold">/</code>:</p>
+                                <div class="grid sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                                        <code class="text-amber-400 font-mono font-bold text-base">/</code> <span class="text-white font-semibold">(Raiz)</span>
+                                        <p class="text-slate-400 mt-1">O topo de todo o sistema. Só o administrador (<code class="text-slate-200">sudo</code>) pode modificar arquivos aqui.</p>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                                        <code class="text-emerald-400 font-mono font-bold text-base">/home/seu_usuario</code>
+                                        <p class="text-slate-400 mt-1">Sua pasta pessoal (Documentos, Downloads, Imagens). Representada pelo atalho <code class="text-emerald-400 font-mono">~</code> (til).</p>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                                        <code class="text-sky-400 font-mono font-bold text-base">/etc</code>
+                                        <p class="text-slate-400 mt-1">Onde ficam os arquivos de configuração globais do sistema e dos programas instalados.</p>
+                                    </div>
+                                    <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                                        <code class="text-purple-400 font-mono font-bold text-base">/dev</code> e <code class="text-purple-400 font-mono font-bold text-base">/media</code>
+                                        <p class="text-slate-400 mt-1"><code class="text-slate-200">/dev</code> representa dispositivos físicos (HDs, pendrives como <code class="text-slate-200">sdb</code>). <code class="text-slate-200">/media</code> é onde pendrives abrem.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona: Usuário Comum vs Root e Repositórios -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="usuario comum root administrador repositorios seguranca">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-purple-500/10 text-purple-400 border border-purple-500/20">Segurança</span>
+                                <span class="text-sm font-semibold text-white">Usuário Comum vs. <code class="text-purple-400">root</code> e o que são Repositórios</span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-3">
+                                <p><strong class="text-white">Usuário Comum vs. Root:</strong> Por segurança, você nunca usa o Linux logado diretamente como administrador (<code class="text-rose-400">root</code>). Assim, nenhum vírus ou comando acidental pode apagar o sistema inteiro. Quando precisa instalar algo ou mexer em serviços, você usa o prefixo <code class="text-emerald-400 font-mono">sudo</code> para ganhar poderes temporários de root.</p>
+                                <p><strong class="text-white">O que são Repositórios?</strong> São servidores oficiais e auditados mantidos pelo Ubuntu/Debian. Quando você usa <code class="text-emerald-400 font-mono">apt install</code>, o sistema baixa o programa direto dessa fonte segura, sem risco de adwares ou instaladores falsos de sites aleatórios.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sub-sanfona: Dicas de Ouro e Atalhos -->
+                    <div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden" data-keywords="dicas ouro atalhos tab autocompletar ctrl c ctrl shift v colar terminal">
+                        <button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+                            <div class="flex items-center gap-2.5">
+                                <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-ubuntu-orange/15 text-ubuntu-light border border-ubuntu-orange/30">Atalhos</span>
+                                <span class="text-sm font-semibold text-white">Dicas de Ouro: <kbd class="text-xs bg-slate-800 px-1.5 py-0.5 rounded">Tab</kbd>, <kbd class="text-xs bg-slate-800 px-1.5 py-0.5 rounded">Ctrl+C</kbd> e <kbd class="text-xs bg-slate-800 px-1.5 py-0.5 rounded">Ctrl+Shift+V</kbd></span>
+                            </div>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div class="accordion-content">
+                            <div class="accordion-inner border-t border-slate-800/80 p-4 text-sm text-slate-300 space-y-2.5">
+                                <div class="flex items-start gap-3 p-2.5 rounded-lg bg-slate-900/80">
+                                    <kbd class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-800 text-ubuntu-light border border-slate-700 rounded shrink-0">Tab</kbd>
+                                    <div><strong class="text-white">Autocompletar inteligente:</strong> Digite as primeiras letras de um comando, pasta ou arquivo e aperte <code class="text-slate-200">Tab</code>. O terminal completa o nome sozinho e evita erros de digitação!</div>
+                                </div>
+                                <div class="flex items-start gap-3 p-2.5 rounded-lg bg-slate-900/80">
+                                    <kbd class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-800 text-rose-400 border border-slate-700 rounded shrink-0">Ctrl + C</kbd>
+                                    <div><strong class="text-white">Interromper / Cancelar comando:</strong> No terminal, <code class="text-slate-200">Ctrl+C</code> não copia texto — ele <strong>aborta imediatamente</strong> qualquer comando que esteja rodando ou travado.</div>
+                                </div>
+                                <div class="flex items-start gap-3 p-2.5 rounded-lg bg-slate-900/80">
+                                    <kbd class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-800 text-emerald-400 border border-slate-700 rounded shrink-0">Ctrl + Shift + V</kbd>
+                                    <div><strong class="text-white">Colar no Terminal:</strong> Para colar um comando copiado aqui do guia dentro do terminal, use <code class="text-slate-200">Ctrl + Shift + V</code> (e <code class="text-slate-200">Ctrl + Shift + C</code> para copiar).</div>
+                                </div>
+                                <div class="flex items-start gap-3 p-2.5 rounded-lg bg-slate-900/80">
+                                    <kbd class="px-2.5 py-1 text-xs font-mono font-bold bg-slate-800 text-sky-400 border border-slate-700 rounded shrink-0">Senha invisível</kbd>
+                                    <div><strong class="text-white">Por que não aparecem asteriscos ao digitar a senha?</strong> Quando você digita a senha do <code class="text-slate-200">sudo</code>, nenhum caractere aparece na tela por segurança. Apenas digite sua senha normalmente e aperte <code class="text-slate-200">Enter</code>.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+
+<!-- =====================================================================
+     MÓDULO 05: PREPARAÇÃO E INSTALAÇÃO DO LINUX MINT
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="linux mint xfce iso download checksum sha256 pendrive bootavel kali dd dual boot windows 10 uefi gpt particao efi ext4 grub instalacao">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">05</span><div><h2 class="text-base sm:text-lg font-bold text-white">Preparação e Instalação do Linux Mint</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Preparação da mídia, instalação em dual boot e preservação das partições existentes.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="linux mint 22.3 zena xfce download iso estável lts suporte 2029 beta">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Escolher e baixar a edição estável</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Para este computador, a edição planejada é <strong class="text-white">Linux Mint 22.3 Xfce (64 bits)</strong>. Na data desta atualização, ela é a versão estável atual; o Linux Mint 27 ainda está em fase beta e não deve ser escolhido para a instalação principal.</p><ul class="list-disc pl-5 space-y-1"><li>Abra <a class="text-sky-400 underline" href="https://www.linuxmint.com/download.php" target="_blank" rel="noopener">linuxmint.com/download.php</a>.</li><li>Na seção Xfce, baixe a imagem ISO de 64 bits por um espelho oficial.</li><li>Confira a página oficial de versões e suporte antes de baixar, pois versões e prazos podem mudar.</li><li>Guarde a ISO em uma pasta fácil de localizar no Kali Linux.</li></ul><p class="text-amber-300">Referência atual: Mint 22.3 é LTS e recebe suporte até abril de 2029. Não use a versão 27 beta como sistema principal.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="sha256sum checksum verificar iso integridade hash">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Verificar a integridade da ISO</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Depois do download, compare o hash SHA-256 calculado no computador com o valor publicado pelo projeto Linux Mint.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sha256sum linuxmint-22.3-xfce-64bit.iso</pre><p>O nome exato do arquivo pode variar. Compare todos os caracteres do resultado com o SHA256 oficial da mesma ISO. Se forem diferentes, não grave a imagem no pendrive: baixe novamente.</p><p>Consulte também a verificação de integridade e autenticidade na documentação oficial do Mint.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="pendrive usb dd lsblk umount gravação imagem iso kali">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Criar o pendrive bootável pelo Kali Linux</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Conecte o pendrive de 32 GB e identifique-o pelo tamanho e modelo. O dispositivo inteiro deve ser selecionado, não uma partição como <code>/dev/sdb1</code>.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">lsblk -o NAME,SIZE,MODEL,TRAN,TYPE,MOUNTPOINTS</pre><p>Desmonte somente as partições pertencentes ao pendrive, se estiverem montadas. Em seguida, substitua os caminhos de exemplo pelos valores confirmados:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo umount /dev/sdX1
+sudo dd if="$HOME/Downloads/linuxmint-22.3-xfce-64bit.iso" of=/dev/sdX bs=4M status=progress oflag=sync</pre><p class="text-rose-300 font-semibold">ATENÇÃO: /dev/sdX é apenas um marcador. Nunca copie o comando sem substituir pelo dispositivo USB confirmado. O comando apaga integralmente o dispositivo indicado em of=.</p><p>Ao terminar, aguarde a conclusão da gravação e ejete o pendrive com segurança. Não interrompa o processo.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="dual boot windows 10 espaço não alocado 100 gib partição ntfs dados preservar backup">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Preparar o dual boot sem apagar os dados</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><ul class="list-disc pl-5 space-y-1"><li>Faça backup dos arquivos importantes antes de alterar partições.</li><li>No Windows, desative a Inicialização Rápida e conclua o desligamento completo.</li><li>Use o Gerenciamento de Disco para reduzir a partição do Windows e deixar aproximadamente 100 GiB como <strong class="text-white">espaço não alocado</strong>.</li><li>Não crie nem formate uma partição Linux antecipadamente no Windows.</li><li>Preserve a partição NTFS de arquivos existente (aproximadamente 177 GB): não excluir, não formatar e não redimensionar durante a instalação.</li></ul><p>Antes de confirmar qualquer alteração no instalador, confira novamente o tamanho e o tipo de cada partição.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="instalador linux mint particionamento manual ext4 raiz efi boot grub uefi windows">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Instalar e configurar o carregador de inicialização</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Inicialize pelo menu de boot Dell e escolha a entrada UEFI do pendrive. Teste a sessão ao vivo antes de instalar, verificando vídeo, rede, teclado e touch.</p><ul class="list-disc pl-5 space-y-1"><li>Escolha idioma, teclado e instalação multimídia conforme a necessidade.</li><li>Se usar particionamento manual, crie uma partição ext4 no espaço não alocado para o sistema Linux, montada em <code>/</code>.</li><li>Use a partição EFI existente como <code>/boot/efi</code>, sem formatá-la.</li><li>Não selecione a partição NTFS de dados nem a partição do Windows para formatação.</li><li>Em instalação UEFI, mantenha o carregador de inicialização no disco do sistema, respeitando a configuração EFI existente.</li></ul><p>Com 8 GB de RAM, o instalador pode usar arquivo de swap após a instalação; não é obrigatório reservar uma partição swap separada. Revise o resumo final das operações antes de clicar em instalar.</p><p>Depois da instalação, reinicie, remova o pendrive quando solicitado e teste as duas entradas: Linux Mint e Windows Boot Manager.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 06: CONFIGURAÇÃO INICIAL DO LINUX MINT
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="primeira inicialização atualização drivers idioma teclado horário energia suspensão otimização ram swap zram serviços">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">06</span><div><h2 class="text-base sm:text-lg font-bold text-white">Configuração Inicial do Linux Mint</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Ajustes iniciais, atualizações, drivers e configuração equilibrada para 8 GB de RAM.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="apt update upgrade mint update manager versão kernel os release">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Atualização inicial e identificação do sistema</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Na primeira inicialização, conecte-se à internet e abra o Gerenciador de Atualizações. Instale as atualizações recomendadas e reinicie se houver atualização de kernel ou componentes centrais.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">cat /etc/os-release
+uname -r
+sudo apt update
+sudo apt full-upgrade</pre><p>O Gerenciador de Atualizações do Mint é a opção visual preferencial. Não misture repositórios de versões diferentes do Ubuntu ou do Mint.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="idioma português brasil teclado abnt2 fuso horário data hora touch tela">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Idioma, teclado, horário e dispositivos</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><ul class="list-disc pl-5 space-y-1"><li>Confirme Português (Brasil) como idioma e a variante correta do teclado (por exemplo, Português Brasil ABNT2, se corresponder ao teclado físico).</li><li>Configure o fuso horário de Brasília ou o fuso local correto.</li><li>Teste resolução, brilho, áudio, microfone, rede, USB e tela sensível ao toque.</li><li>Confira as configurações de escala e resolução para manter textos legíveis sem sobrecarregar a interface.</li></ul></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="driver manager intel graphics mesa aceleração hardware vídeo renderização">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Drivers e aceleração gráfica</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Abra o Gerenciador de Drivers e instale apenas drivers que ele indicar para o hardware. A GPU Intel integrada normalmente utiliza os drivers livres do kernel e do Mesa; não instale pacotes aleatórios de drivers proprietários.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">inxi -Gxx
+lspci -k | grep -A3 -E 'VGA|Display|3D'</pre><p>Teste reprodução de vídeo e estabilidade antes de alterar parâmetros do kernel. Se houver tela preta ou falha gráfica, registre o erro e reverta uma alteração por vez.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="energia suspensão hibernação tela apagar serviços systemctl desativar">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Energia, suspensão e serviços</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Configure o tempo para apagar a tela e suspender conforme o uso. Em um desktop All-in-One, evite suspensões agressivas durante downloads ou tarefas longas.</p><p>Não desative serviços apenas por parecerem desconhecidos. Primeiro identifique sua função e confirme que não são necessários para rede, áudio, impressão, atualização, sessão gráfica ou montagem de dispositivos.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">systemctl --type=service --state=running</pre></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="memória ram 8gb swap zram swappiness desempenho">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Memória, swap e ZRAM</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Com 8 GB de RAM e três navegadores, a maior economia virá do controle de abas, extensões e processos em segundo plano. Não aplique ajustes agressivos de memória antes de medir o comportamento real.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">free -h
+swapon --show
+zramctl</pre><p>Verifique primeiro se a instalação já utiliza swap em arquivo e se há ZRAM ativa. Evite configurar dois mecanismos sem necessidade ou copiar parâmetros de outra distribuição. Aumente ou ajuste somente se houver evidência de pressão de memória.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 07: ARMAZENAMENTO E ACESSO AOS ARQUIVOS
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="discos partições lsblk blkid ntfs montagem fstab automount permissões downloads windows linux">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">07</span><div><h2 class="text-base sm:text-lg font-bold text-white">Armazenamento e Acesso aos Arquivos</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Montagem confiável da partição NTFS compartilhada entre Windows e Linux.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="lsblk blkid findmnt discos uuid ntfs">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Identificar discos e partições</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Antes de montar ou editar configurações, identifique o disco, a partição NTFS de dados e seu UUID.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">lsblk -f
+sudo blkid
+findmnt</pre><p>Confirme pelo tamanho, sistema de arquivos e rótulo. Nunca presuma que a partição será sempre <code>/dev/sda4</code>: letras podem mudar entre inicializações e máquinas.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="ntfs3 ntfs-3g montar mount ponto de montagem">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Montar a partição NTFS de dados</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Crie um ponto de montagem estável, por exemplo <code>/mnt/Arquivos</code>, e teste a montagem manual antes de configurar a montagem automática.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo mkdir -p /mnt/Arquivos
+sudo mount -t ntfs3 /dev/sdXN /mnt/Arquivos</pre><p>Substitua <code>/dev/sdXN</code> pela partição confirmada. Se o driver ntfs3 não estiver disponível, avalie o suporte NTFS instalado no sistema e use a opção compatível indicada pela distribuição.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="fstab uuid ntfs automount uid gid umask leitura gravação">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Montagem automática e permissões</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Depois de testar a montagem, configure <code>/etc/fstab</code> usando o UUID, não o nome variável do dispositivo. Faça uma cópia do arquivo antes de editar e teste a sintaxe com <code>sudo mount -a</code>.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo cp /etc/fstab /etc/fstab.bak
+sudo nano /etc/fstab</pre><p>Para NTFS, as opções de montagem podem incluir UID, GID e máscara de permissões, conforme o driver. Defina o usuário e grupo corretos; não use permissões amplas sem necessidade. Se <code>mount -a</code> retornar erro, corrija antes de reiniciar.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="windows inicialização rápida hibernação ntfs volume sujo somente leitura">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Cuidados ao compartilhar com Windows</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>O Windows deve ser desligado completamente antes de acessar a partição NTFS pelo Linux. A Inicialização Rápida e a hibernação podem deixar o volume em estado inconsistente; nesse caso, o Linux pode montá-lo somente para leitura ou recusar a montagem.</p><ul class="list-disc pl-5 space-y-1"><li>Desative a Inicialização Rápida no Windows.</li><li>Não force a escrita em volume NTFS hibernado ou marcado como sujo.</li><li>Se houver erro, inicialize o Windows, faça uma verificação do volume e desligue completamente.</li><li>Mantenha backup dos arquivos importantes: uma partição compartilhada não substitui backup.</li></ul></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="downloads pasta compartilhada projetos documentos navegador caminho">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Definir pastas de trabalho e downloads</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Depois que a montagem estiver estável, crie pastas organizadas, por exemplo <code>Downloads</code>, <code>Projetos</code>, <code>Vídeos</code> e <code>Arquivos pessoais</code>. Configure cada navegador para salvar downloads no local desejado.</p><p>Evite colocar cache de navegador, perfis de usuário ou arquivos temporários de sistema na partição compartilhada. Mantenha esses dados no perfil Linux, salvo necessidade específica.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 08: NAVEGADORES E PERFIS DE TRABALHO
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="navegadores microsoft edge firefox brave chromium perfis independentes abas memória suspensão pip desenvolvimento web">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">08</span><div><h2 class="text-base sm:text-lg font-bold text-white">Navegadores e Perfis de Trabalho</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Três navegadores com sessões independentes, controle de abas e Picture-in-Picture.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="edge firefox brave chromium instalação repositório oficial flatpak deb">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Instalar navegadores por fontes oficiais</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Escolha três navegadores conforme compatibilidade e fluxo de trabalho. O Microsoft Edge pode ser usado como um deles, mas não é automaticamente mais leve por estar integrado ao Windows: no Linux ele funciona como aplicativo separado.</p><ul class="list-disc pl-5 space-y-1"><li>Baixe o Edge somente pelo site oficial da Microsoft.</li><li>O Firefox já costuma estar disponível no Mint; mantenha-o atualizado pelo Gerenciador de Atualizações.</li><li>Para o terceiro navegador, avalie Brave ou Chromium conforme a compatibilidade exigida pelos projetos.</li></ul><p>Prefira repositórios oficiais dos fornecedores ou os canais de software confiáveis da distribuição. Evite instalar vários navegadores baseados no mesmo Chromium sem uma necessidade de teste clara.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="perfil navegador usuário independente cookies login teste desenvolvimento">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Separar sessões e perfis</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Use um navegador ou perfil separado para cada identidade de teste. Isso evita misturar cookies, logins, armazenamento local e sessões.</p><ul class="list-disc pl-5 space-y-1"><li>Defina um navegador principal para o trabalho cotidiano.</li><li>Use o segundo para testar outro usuário ou estado de autenticação.</li><li>Use o terceiro para testes de compatibilidade, navegador limpo ou sessão alternativa.</li></ul><p>Não compartilhe a mesma pasta de perfil entre processos simultâneos. Para testes, prefira perfis criados pela própria interface do navegador.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="economia memória abas inativas suspensão descarte abas extensões">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Controlar consumo de memória e abas</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Com 8 GB de RAM, mantenha poucas abas realmente ativas. Ative recursos nativos de economia de memória ou suspensão de abas quando disponíveis e exclua da suspensão apenas páginas que precisam permanecer ativas.</p><ul class="list-disc pl-5 space-y-1"><li>Reduza extensões ao mínimo necessário.</li><li>Evite reproduzir vídeos em várias abas simultaneamente.</li><li>Feche sessões de teste quando terminar.</li><li>Use o monitor de sistema para identificar abas ou extensões que consomem recursos excessivos.</li></ul><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">free -h
+htop</pre></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="picture in picture pip sempre visível firefox edge brave vídeo">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Picture-in-Picture e vídeo</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Use o botão Picture-in-Picture do navegador para destacar o vídeo em uma janela flutuante. Para mantê-la acima das demais janelas, use a opção de janela sempre no topo do gerenciador de janelas, quando disponível.</p><p>O PiP do navegador e o recurso “sempre no topo” do ambiente gráfico são funções diferentes. Se a janela ficar atrás de outros programas, verifique o menu de contexto da barra de título ou do gerenciador de janelas do Xfce.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="cache cookies histórico perfil navegador limpeza privacidade">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Limpeza e manutenção dos perfis</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Limpe cache ou dados de sites quando houver problema de carregamento, sessão corrompida ou necessidade de teste. Não apague cookies e dados de login indiscriminadamente se precisar manter sessões abertas.</p><p>Use perfis separados para desenvolvimento e navegação pessoal. Antes de remover um perfil, exporte favoritos e confirme que não há dados locais importantes.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 09: PLAYER DE VÍDEO E MULTIMÍDIA
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="vlc codecs mp4 mkv avi webm h264 h265 hevc vp9 av1 legendas aceleração hardware áudio">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">09</span><div><h2 class="text-base sm:text-lg font-bold text-white">Player de Vídeo e Multimídia</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Reprodução de vídeos locais, codecs, legendas e aceleração de hardware.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="vlc player vídeo instalação apt">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Instalar e configurar o VLC</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Instale o VLC pelo Gerenciador de Aplicativos do Mint ou pelo APT:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo apt install vlc</pre><p>Associe os formatos de vídeo ao VLC se ele for o player principal. Teste arquivos locais antes de alterar configurações avançadas.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="codecs mp4 mkv avi webm h264 h265 hevc vp9 av1">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Codecs e formatos de vídeo</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>O contêiner (MP4, MKV, AVI ou WebM) não determina sozinho o codec de vídeo ou áudio. Um arquivo MP4, por exemplo, pode conter vídeo H.264 ou H.265 e diferentes formatos de áudio.</p><ul class="list-disc pl-5 space-y-1"><li>H.264: ampla compatibilidade.</li><li>H.265/HEVC: maior eficiência, mas exige suporte de decodificação adequado.</li><li>VP9 e AV1: comuns em streaming e vídeos recentes; a aceleração depende da geração da GPU e do navegador/player.</li></ul><p>Durante a instalação do Mint, selecione a opção de instalar codecs multimídia. Se um arquivo não tocar, identifique o codec antes de instalar pacotes adicionais.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="legendas srt áudio faixa sincronização vlc">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Legendas, áudio e sincronização</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>O VLC permite carregar legendas externas (por exemplo, <code>.srt</code>), selecionar faixas de áudio e ajustar atraso de legenda ou áudio. Mantenha o nome do arquivo de legenda igual ao do vídeo para facilitar a detecção automática.</p><p>Se houver ausência de som, confira a saída selecionada no controle de áudio do Mint e no próprio VLC antes de reinstalar codecs.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="hardware acceleration vaapi intel gpu vídeo vlc navegador">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Aceleração por hardware</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>A aceleração por hardware depende do modelo exato da GPU Intel, do driver, do codec e da aplicação. Não presuma que todos os codecs serão acelerados.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">vainfo
+inxi -Gxx</pre><p>Compare a reprodução com e sem aceleração nas configurações do player. Se aparecerem artefatos, travamentos ou tela preta, desative a opção e teste novamente.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="vlc sempre no topo janela flutuante pip vídeo">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Janela flutuante e sempre no topo</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>No VLC, procure a opção <strong class="text-white">Sempre visível / Always on top</strong> no menu Vídeo, quando disponível. No Xfce, também é possível usar o menu da janela para marcar “Manter acima das outras”.</p><p>Isso permite assistir a um vídeo enquanto trabalha em outro aplicativo, sem depender do Picture-in-Picture do navegador.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 10: AMBIENTE DE TRABALHO E DESENVOLVIMENTO WEB
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="html css javascript desenvolvimento web google ai studio gemini chatgpt deepseek projetos terminal arquivos">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">10</span><div><h2 class="text-base sm:text-lg font-bold text-white">Ambiente de Trabalho e Desenvolvimento Web</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Organização do ambiente para desenvolvimento web e ferramentas de IA online.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="pastas projetos html css javascript git downloads workspace">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Organizar projetos e arquivos</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Crie uma estrutura simples na pasta pessoal ou na partição de dados montada:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">Projetos/
+  projeto-a/
+    index.html
+    css/
+    js/
+    assets/
+  projeto-b/
+Downloads/
+Documentos/</pre><p>Mantenha os projetos ativos em uma pasta com permissões de escrita para seu usuário. Use a partição NTFS compartilhada para arquivos que precisam ser acessados pelo Windows e pelo Linux.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="google ai studio gemini chatgpt deepseek web">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Ferramentas de IA no navegador</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Google AI Studio, Gemini, ChatGPT e DeepSeek podem ser usados diretamente no navegador. Não é necessário instalar aplicativos locais para o fluxo básico de uso.</p><ul class="list-disc pl-5 space-y-1"><li>Fixe os serviços usados diariamente como favoritos.</li><li>Use perfis separados quando precisar testar contas ou ambientes distintos.</li><li>Evite manter várias sessões de IA com geração ativa ao mesmo tempo se a memória estiver pressionada.</li></ul></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="terminal histórico autocomplete tab seta para cima aliases">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Terminal e comandos sem decorar</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Use o histórico do terminal, a tecla Tab para completar caminhos e comandos, e a seta para cima para recuperar instruções anteriores. Para tarefas recorrentes, mantenha scripts documentados em uma pasta própria.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">history | tail -n 20
+which nome-do-programa</pre><p>Não execute scripts baixados sem ler seu conteúdo e entender o que será alterado.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="git versionamento repositório commit github">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Git e controle de versões</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Se os projetos forem versionados com Git, instale o cliente e configure nome e e-mail usados nos commits:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo apt install git
+git --version</pre><p>Configure a identidade uma única vez por usuário. Antes de enviar arquivos a um repositório remoto, confira se não há senhas, chaves de API ou arquivos privados no projeto.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="downloads arquivos executáveis appimage deb segurança">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Downloads e segurança de arquivos</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Baixe programas somente de fontes oficiais. Antes de executar arquivos <code>.sh</code> ou AppImage, confira a origem e as permissões. Não use <code>sudo</code> para abrir aplicativos gráficos comuns nem para executar arquivos de origem desconhecida.</p><p>Separe downloads temporários dos arquivos de projeto e remova instaladores que não serão mais necessários.</p></div></div>
+</div></div></div>
+</section>
+
+<!-- =====================================================================
+     MÓDULO 11: MANUTENÇÃO, DIAGNÓSTICO E RECUPERAÇÃO
+     ===================================================================== -->
+<section class="accordion-item module-card rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden" data-keywords="manutenção backup ssd smartctl saúde disco memória processos logs grub recuperação boot atualização">
+<button type="button" class="accordion-header w-full px-5 py-4 sm:px-6 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-800/50 transition cursor-pointer">
+<div class="flex items-center gap-3.5"><span class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">11</span><div><h2 class="text-base sm:text-lg font-bold text-white">Manutenção, Diagnóstico e Recuperação</h2><p class="text-xs sm:text-sm text-slate-400 mt-0.5">Rotinas de manutenção, diagnóstico de desempenho e recuperação do sistema.</p></div></div>
+<svg class="accordion-chevron w-5 h-5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 sm:p-6 space-y-3"><div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="htop top free df du iotop cpu ram processos">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Monitorar desempenho e processos</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Quando o computador ficar lento, verifique primeiro uso de RAM, CPU e disco. Identifique o processo responsável antes de encerrá-lo.</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">free -h
+top
+df -h
+lsblk</pre><p>O Monitor do Sistema do Mint oferece uma visão gráfica. Evite encerrar processos do sistema sem identificar sua função.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="ssd smartctl smartmontools nvme sata saúde disco smart">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Verificar a saúde do SSD</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Instale as ferramentas SMART e consulte os dados do SSD:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo apt install smartmontools
+sudo smartctl -a /dev/sdX</pre><p>Substitua <code>/dev/sdX</code> pelo disco correto identificado com <code>lsblk</code>. Observe erros reportados, setores realocados, setores pendentes, horas de uso e estado geral. Interprete os atributos conforme o fabricante; um único número isolado não determina toda a saúde do SSD.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="apt autoremove clean cache journalctl vacuum manutenção">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Atualizações, limpeza e espaço</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Use o Gerenciador de Atualizações para manter o sistema seguro. Para limpeza básica de pacotes:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">sudo apt autoremove
+sudo apt clean
+journalctl --disk-usage</pre><p>Não remova manualmente bibliotecas ou diretórios do sistema para liberar espaço. Confira o que será removido antes de confirmar operações do APT.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="backup rsync home documentos projetos configurações cópia">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Backups de arquivos e configurações</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Mantenha pelo menos uma cópia separada dos projetos, documentos e arquivos importantes. A partição NTFS compartilhada é conveniente, mas não é um backup se estiver no mesmo SSD físico.</p><p>Para cópias incrementais, o <code>rsync</code> já é apresentado no módulo de tutoriais. Confira origem e destino com atenção antes de executar qualquer sincronização.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="grub boot repair live usb efi uefi windows linux inicialização recuperação">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Recuperar o GRUB e a inicialização</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Se o menu do GRUB desaparecer ou o Linux não iniciar, não formate partições. Primeiro confira no firmware Dell se o disco e a entrada UEFI continuam visíveis.</p><ul class="list-disc pl-5 space-y-1"><li>Inicialize por um pendrive Live do Linux Mint.</li><li>Identifique a partição raiz Linux e a partição EFI com <code>lsblk -f</code>.</li><li>Registre mensagens de erro e confirme o modo UEFI antes de reparar o carregador.</li><li>Use a documentação oficial do Mint para o procedimento de recuperação compatível com a versão instalada.</li></ul><p class="text-amber-300">Não execute comandos de reinstalação do GRUB com dispositivos presumidos. O procedimento depende do particionamento e do modo de inicialização da máquina.</p></div></div>
+</div>
+<div class="accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition" data-keywords="journalctl logs dmesg boot erro diagnóstico">
+<button type="button" class="accordion-header w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-900 transition cursor-pointer">
+<div class="flex items-center gap-2.5"><span class="px-2 py-0.5 text-xs font-mono font-semibold rounded bg-slate-800 text-ubuntu-light border border-slate-700">Consultar logs e registrar erros</span></div>
+<svg class="accordion-chevron w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+</button>
+<div class="accordion-content"><div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3.5 leading-relaxed"><p>Quando houver falha, registre a mensagem completa e consulte os logs da inicialização atual:</p><pre class="p-3 rounded-lg bg-slate-950 text-emerald-300 overflow-x-auto">journalctl -p 3 -b
+dmesg -T | tail -n 80</pre><p>Compare o comportamento antes e depois de uma mudança. Altere uma variável por vez para facilitar a identificação da causa.</p></div></div>
+</div></div></div>
+</section>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="max-w-5xl mx-auto px-4 sm:px-6 mt-10 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+        <p>Guia Interativo de Linux (Linux Mint / Ubuntu / Debian) — Pronto para consulta offline.</p>
+        <p class="font-mono text-slate-400">Dica: Salve este arquivo nos favoritos do navegador.</p>
+    </footer>
+
+    <!-- =====================================================================
+         JAVASCRIPT: DADOS DOS COMANDOS, SANFONAS, BUSCA E CÓPIA
+         ===================================================================== -->
+    <script>
+        /**
+         * Base de dados estruturada dos comandos do Módulo 1.
+         * Cada item gera automaticamente uma sub-sanfona interativa com botão de copiar.
+         */
+        const basicCommands = [
+            // Grupo: Navegação
+            {
+                group: 'cmd-group-nav',
+                cmd: 'pwd',
+                shortDesc: 'Mostra o caminho completo da pasta onde você está agora',
+                explanation: 'Sigla para "Print Working Directory". Útil quando você navega por várias subpastas no terminal e quer saber exatamente em qual diretório do sistema se encontra.',
+                example: 'pwd\n# Saída exemplo: /home/usuario/Documentos',
+                copyText: 'pwd'
+            },
+            {
+                group: 'cmd-group-nav',
+                cmd: 'ls',
+                shortDesc: 'Lista os arquivos e pastas do diretório atual',
+                explanation: 'Mostra tudo que existe dentro da pasta atual. Usar as flags -la exibe também arquivos ocultos (que começam com ponto), tamanhos e permissões.',
+                example: 'ls -la',
+                copyText: 'ls -la'
+            },
+            {
+                group: 'cmd-group-nav',
+                cmd: 'cd',
+                shortDesc: 'Entra ou sai de pastas (Change Directory)',
+                explanation: 'Permite navegar entre pastas. Use "cd NomeDaPasta" para entrar, "cd .." para voltar uma pasta acima e "cd ~" para voltar direto para sua pasta pessoal.',
+                example: 'cd ~/Downloads',
+                copyText: 'cd ~/Downloads'
+            },
+
+            // Grupo: Manipulação de Arquivos
+            {
+                group: 'cmd-group-files',
+                cmd: 'mkdir',
+                shortDesc: 'Cria uma nova pasta (Make Directory)',
+                explanation: 'Cria diretórios novos. Se quiser criar uma pasta e subpastas dentro dela de uma só vez, adicione o parâmetro -p.',
+                example: 'mkdir -p Projetos/Linux/Backups',
+                copyText: 'mkdir -p Projetos/Linux/Backups'
+            },
+            {
+                group: 'cmd-group-files',
+                cmd: 'touch',
+                shortDesc: 'Cria um arquivo vazio rapidamente',
+                explanation: 'Cria um novo arquivo em branco instantaneamente (ou atualiza a data de modificação caso o arquivo já exista).',
+                example: 'touch anotacoes.txt',
+                copyText: 'touch anotacoes.txt'
+            },
+            {
+                group: 'cmd-group-files',
+                cmd: 'cp',
+                shortDesc: 'Copia arquivos ou pastas de um lugar para outro',
+                explanation: 'Copia arquivos mantendo o original intacto. Para copiar pastas inteiras com arquivos dentro, é obrigatório adicionar -r (recursivo).',
+                example: 'cp -r pasta_origem/ pasta_destino/',
+                copyText: 'cp -r pasta_origem/ pasta_destino/'
+            },
+            {
+                group: 'cmd-group-files',
+                cmd: 'mv',
+                shortDesc: 'Move ou renomeia arquivos e pastas',
+                explanation: 'No Linux, mover e renomear usam o mesmo comando. Se o destino for outra pasta, ele move; se for o mesmo local com outro nome, ele renomeia.',
+                example: 'mv arquivo_antigo.txt arquivo_novo.txt',
+                copyText: 'mv arquivo_antigo.txt arquivo_novo.txt'
+            },
+            {
+                group: 'cmd-group-files',
+                cmd: 'rm',
+                shortDesc: 'Apaga arquivos ou pastas permanentemente (sem lixeira!)',
+                explanation: 'Atenção: arquivos apagados com rm não vão para a lixeira. Para apagar pastas cheias, usa-se -rf (recursivo e forçado). Sempre confira o caminho antes de apertar Enter.',
+                example: 'rm arquivo_indesejado.txt',
+                copyText: 'rm arquivo_indesejado.txt'
+            },
+
+            // Grupo: Visualização
+            {
+                group: 'cmd-group-view',
+                cmd: 'cat',
+                shortDesc: 'Exibe todo o conteúdo de um arquivo de texto no terminal',
+                explanation: 'Ideal para arquivos curtos de configuração ou anotações rápidas, imprimindo o texto inteiro diretamente na tela.',
+                example: 'cat /etc/os-release',
+                copyText: 'cat /etc/os-release'
+            },
+            {
+                group: 'cmd-group-view',
+                cmd: 'less',
+                shortDesc: 'Abre arquivos grandes com rolagem página por página',
+                explanation: 'Muito melhor que o cat para logs gigantes. Permite subir e descer com as setas do teclado. Para sair do visualizador, basta apertar a tecla Q.',
+                example: 'less /var/log/syslog',
+                copyText: 'less /var/log/syslog'
+            },
+            {
+                group: 'cmd-group-view',
+                cmd: 'head / tail',
+                shortDesc: 'Mostra apenas as primeiras (head) ou últimas (tail) linhas de um arquivo',
+                explanation: 'Muito útil para ver o final de registros de erro recentes. O parâmetro -n 20 define quantas linhas mostrar.',
+                example: 'tail -n 20 /var/log/syslog',
+                copyText: 'tail -n 20 /var/log/syslog'
+            },
+
+            // Grupo: Permissões e Superusuário
+            {
+                group: 'cmd-group-perm',
+                cmd: 'chmod',
+                shortDesc: 'Altera permissões de leitura, escrita e execução',
+                explanation: 'O uso mais comum no dia a dia é tornar um script (.sh) ou programa (.AppImage) executável usando +x.',
+                example: 'chmod +x meu_script.sh',
+                copyText: 'chmod +x meu_script.sh'
+            },
+            {
+                group: 'cmd-group-perm',
+                cmd: 'chown',
+                shortDesc: 'Altera o dono (proprietário) de um arquivo ou pasta',
+                explanation: 'Usado quando uma pasta foi criada pelo root e você precisa devolvê-la para o seu usuário comum poder editar normalmente.',
+                example: 'sudo chown -R $USER:$USER pasta_travada/',
+                copyText: 'sudo chown -R $USER:$USER pasta_travada/'
+            },
+            {
+                group: 'cmd-group-perm',
+                cmd: 'sudo',
+                shortDesc: 'Executa um comando com privilégios de administrador (root)',
+                explanation: 'Sigla para "SuperUser Do". Pede sua senha de usuário e permite instalar programas, editar configurações do sistema ou gerenciar serviços.',
+                example: 'sudo apt update',
+                copyText: 'sudo apt update'
+            },
+
+            // Grupo: Limpeza e Histórico
+            {
+                group: 'cmd-group-hist',
+                cmd: 'clear',
+                shortDesc: 'Limpa a tela visual do terminal',
+                explanation: 'Organiza a janela quando há texto demais na tela (não apaga seus arquivos nem seu histórico). Atalho equivalente: Ctrl + L.',
+                example: 'clear',
+                copyText: 'clear'
+            },
+            {
+                group: 'cmd-group-hist',
+                cmd: 'history e Seta ↑',
+                shortDesc: 'Recupera comandos que você já digitou anteriormente',
+                explanation: 'Cada janela do terminal salva automaticamente o histórico dos seus comandos. Aperte a Seta para Cima (↑) no teclado para navegar pelos últimos comandos ou digite "history" para listar todos.',
+                example: 'history | tail -n 15',
+                copyText: 'history | tail -n 15'
+            }
+        ];
+
+        /**
+         * Renderiza dinamicamente os cards de sub-sanfona do Módulo 1
+         */
+        function renderBasicCommands() {
+            basicCommands.forEach(item => {
+                const container = document.getElementById(item.group);
+                if (!container) return;
+
+                const subAccordion = document.createElement('div');
+                subAccordion.className = 'accordion-item sub-card rounded-xl bg-slate-950/70 border border-slate-800 overflow-hidden transition';
+                subAccordion.setAttribute('data-keywords', `${item.cmd} ${item.shortDesc} ${item.explanation}`.toLowerCase());
+
+                subAccordion.innerHTML = `
+                    <button type="button" class="accordion-header w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-900/90 transition cursor-pointer">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+                            <code class="px-2.5 py-0.5 text-xs sm:text-sm font-mono font-bold rounded-md bg-slate-900 text-ubuntu-light border border-slate-700/80 w-fit">${item.cmd}</code>
+                            <span class="text-xs sm:text-sm font-medium text-slate-200">${item.shortDesc}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="hidden sm:inline text-[11px] font-medium text-slate-500">Exemplo</span>
+                            <svg class="accordion-chevron w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </div>
+                    </button>
+                    <div class="accordion-content">
+                        <div class="accordion-inner border-t border-slate-800/80 p-4 text-xs sm:text-sm text-slate-300 space-y-3 bg-slate-900/40">
+                            <p class="leading-relaxed">${item.explanation}</p>
+                            <div class="terminal-box rounded-xl bg-terminal-bg border border-terminal-border overflow-hidden">
+                                <div class="px-3.5 py-1.5 bg-terminal-header border-b border-terminal-border flex items-center justify-between">
+                                    <span class="text-[11px] font-mono text-slate-400">Exemplo prático</span>
+                                    <button type="button" onclick="copyCommand(this)" data-cmd="${item.copyText}" class="copy-btn px-2.5 py-0.5 text-xs font-mono rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition cursor-pointer">Copiar</button>
+                                </div>
+                                <pre class="p-3 text-xs sm:text-sm font-mono text-emerald-400 overflow-x-auto">${item.example}</pre>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                container.appendChild(subAccordion);
+            });
+        }
+
+        /**
+         * Inicializa os eventos de clique para todas as sanfonas (principais e internas)
+         */
+        function initAccordions() {
+            document.addEventListener('click', (e) => {
+                const header = e.target.closest('.accordion-header');
+                if (!header) return;
+
+                const item = header.parentElement;
+                if (item && item.classList.contains('accordion-item')) {
+                    item.classList.toggle('active');
+                }
+            });
+        }
+
+        /**
+         * Expande ou recolhe todos os módulos principais
+         */
+        function toggleAllAccordions(expand) {
+            const modules = document.querySelectorAll('.module-card');
+            modules.forEach(mod => {
+                if (expand) {
+                    mod.classList.add('active');
+                } else {
+                    mod.classList.remove('active');
+                    // Também recolhe as sub-sanfonas ao recolher tudo
+                    mod.querySelectorAll('.sub-card').forEach(sub => sub.classList.remove('active'));
+                }
+            });
+        }
+
+        /**
+         * Copia o comando para a área de transferência com fallback seguro e feedback visual
+         */
+        function copyCommand(button) {
+            const commandText = button.getAttribute('data-cmd');
+            if (!commandText) return;
+
+            // Método compatível com restrições de iframe e navegadores modernos
+            const textArea = document.createElement('textarea');
+            textArea.value = commandText;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                const originalText = button.textContent;
+                button.textContent = 'Copiado!';
+                button.classList.remove('text-emerald-400', 'bg-slate-800');
+                button.classList.add('text-slate-950', 'bg-emerald-400', 'font-bold');
+
+                setTimeout(() => {
+                    button.textContent = originalText;
+                    button.classList.remove('text-slate-950', 'bg-emerald-400', 'font-bold');
+                    button.classList.add('text-emerald-400', 'bg-slate-800');
+                }, 1600);
+            } catch (err) {
+                console.error('Erro ao copiar comando:', err);
+            } finally {
+                document.body.removeChild(textArea);
+            }
+        }
+
+        /**
+         * Sistema de filtro em tempo real para módulos, sub-sanfonas e comandos
+         */
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const noResultsMessage = document.getElementById('noResultsMessage');
+
+        searchInput.addEventListener('input', function () {
+            const query = this.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('hidden', query.length === 0);
+
+            const modules = document.querySelectorAll('.module-card');
+            let anyModuleVisible = false;
+
+            modules.forEach(module => {
+                const subCards = module.querySelectorAll('.sub-card');
+                const moduleKeywords = (module.getAttribute('data-keywords') || '') + ' ' + module.querySelector('h2').textContent.toLowerCase();
+                let visibleSubCount = 0;
+
+                subCards.forEach(sub => {
+                    const subText = (sub.getAttribute('data-keywords') || '') + ' ' + sub.textContent.toLowerCase();
+                    if (!query || subText.includes(query)) {
+                        sub.classList.remove('hidden');
+                        visibleSubCount++;
+                        if (query.length > 0) {
+                            sub.classList.add('active'); // Expande o resultado encontrado
+                        }
+                    } else {
+                        sub.classList.add('hidden');
+                    }
+                });
+
+                if (!query || visibleSubCount > 0 || moduleKeywords.includes(query)) {
+                    module.classList.remove('hidden');
+                    anyModuleVisible = true;
+                    if (query.length > 0) {
+                        module.classList.add('active');
+                    }
+                } else {
+                    module.classList.add('hidden');
+                }
+            });
+
+            noResultsMessage.classList.toggle('hidden', anyModuleVisible);
+        });
+
+        function clearSearch() {
+            searchInput.value = '';
+            searchInput.dispatchEvent(new Event('input'));
+            // Recolhe sub-cards após limpar a busca para manter a tela organizada
+            document.querySelectorAll('.sub-card').forEach(sub => sub.classList.remove('active'));
+            searchInput.focus();
+        }
+
+        // Inicialização ao carregar a página
+        document.addEventListener('DOMContentLoaded', () => {
+            renderBasicCommands();
+            initAccordions();
+        });
+    </script>
+</body>
+</html>

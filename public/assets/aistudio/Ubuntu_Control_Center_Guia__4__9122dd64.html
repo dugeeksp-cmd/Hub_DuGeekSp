@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Ubuntu Control Center — Guia de instalação e configuração</title>
+<style>
+:root{--bg:#090d16;--panel:#111827;--panel2:#0d1422;--line:#263449;--text:#e8eef8;--muted:#9aabc2;--orange:#f47721;--purple:#a78bfa;--green:#45d483;--blue:#62b5ff;--red:#ff6b75;--yellow:#f5c45e;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#34204a 0,transparent 34%),var(--bg);color:var(--text);font:15px/1.6 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:#8bc7ff;text-decoration:none}a:hover{text-decoration:underline}.shell{max-width:1240px;margin:auto;padding:22px}
+header{padding:30px 0 24px;border-bottom:1px solid var(--line)}.eyebrow{color:var(--orange);font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.05;margin:12px 0}h1 span{color:var(--orange)}.sub{color:var(--muted);max-width:780px;font-size:16px}
+.meta{display:flex;flex-wrap:wrap;gap:9px;margin-top:20px}.pill{border:1px solid var(--line);background:#121c2c;padding:6px 11px;border-radius:99px;color:#c8d5e7;font-size:12px}
+.layout{display:grid;grid-template-columns:255px minmax(0,1fr);gap:22px;margin-top:24px}
+nav{position:sticky;top:16px;align-self:start;background:#0d1420;border:1px solid var(--line);border-radius:16px;padding:14px}
+nav b{display:block;margin:4px 8px 10px;color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.1em}
+nav a{display:block;padding:8px 10px;border-radius:9px;color:#b8c7da;font-size:13px}nav a:hover{background:#1a2638;text-decoration:none;color:white}
+main{min-width:0}.hero-note,.warning,.success,.info{padding:14px 16px;border-radius:12px;margin:14px 0;border:1px solid}
+.hero-note{background:#1b1724;border-color:#60412e}.warning{background:#28171c;border-color:#74313b}.success{background:#10251e;border-color:#245a43}.info{background:#111f30;border-color:#294c70}
+section{background:linear-gradient(145deg,#121b2a,#0e1522);border:1px solid var(--line);border-radius:17px;padding:22px;margin:0 0 18px;scroll-margin-top:16px}
+h2{font-size:22px;margin:0 0 6px;display:flex;align-items:center;gap:10px}h3{font-size:16px;margin:20px 0 8px;color:#f3f6fc}p{margin:8px 0;color:#c5d1e0}.desc{color:var(--muted);margin:0 0 16px}.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#352316;color:#ffad6a;font:700 12px var(--mono)}
+.code{position:relative;margin:10px 0 15px;background:#070b12;border:1px solid #273448;border-radius:11px;overflow:hidden}
+.codehead{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 11px;background:#151f2e;border-bottom:1px solid #273448;color:#9db0c8;font:11px var(--mono)}
+pre{margin:0;padding:14px;overflow-x:auto;color:#9be8b9;font:13px/1.65 var(--mono);white-space:pre}
+.copy{border:1px solid #38516e;background:#1b2a3d;color:#b8d9ff;border-radius:7px;padding:5px 9px;cursor:pointer;font-size:11px}.copy:hover{background:#29405c}
+.danger{color:#ff9ca3}.tag{font:700 10px var(--mono);padding:4px 7px;border-radius:6px;background:#342319;color:#ffb36e}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{background:#0c1421;border:1px solid var(--line);padding:14px;border-radius:12px}.tile strong{display:block;color:#fff}.muted{color:var(--muted)}ul,ol{color:#c5d1e0;padding-left:22px}li{margin:6px 0}
+details{border:1px solid var(--line);border-radius:10px;margin:10px 0;background:#0b1320}summary{padding:11px 13px;cursor:pointer;color:#dce8f7;font-weight:650}details>div{padding:0 13px 12px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}td,th{border:1px solid var(--line);padding:9px;text-align:left}th{background:#1a2637;color:#fff}
+footer{color:var(--muted);font-size:12px;padding:12px 2px 40px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}nav{position:relative;top:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}nav b{grid-column:1/-1}.grid2{grid-template-columns:1fr}}
+@media(max-width:520px){.shell{padding:13px}.layout{gap:14px}section{padding:16px}nav{grid-template-columns:1fr 1fr}pre{font-size:12px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+<div class="eyebrow">GPT • Linux field guide / 2026</div>
+<h1>Ubuntu <span>Control Center</span></h1>
+<p class="sub">Guia de reinstalação, privacidade, navegadores, mídia e armazenamento externo. Comandos em sequência, blocos copiáveis e alertas nos pontos em que um erro pode apagar dados.</p>
+<div class="meta"><span class="pill">Intel Core i7 • 8 GB RAM</span><span class="pill">SSD interno 500 GB</span><span class="pill">USB 8 GB</span><span class="pill">SSD externo 2 TB</span><span class="pill">Atualizado: 18 nov 2026</span></div>
+</header>
+<div class="layout">
+<nav>
+<b>Índice do guia</b>
+<a href="#decisoes">00 · Decisões importantes</a>
+<a href="#pendrive">01 · Pendrive Ubuntu</a>
+<a href="#instalar">02 · Instalação</a>
+<a href="#atualizar">03 · Atualização inicial</a>
+<a href="#vpn">04 · VPN Proton / Tor</a>
+<a href="#navegadores">05 · Brave e Tor Browser</a>
+<a href="#midia">06 · Áudio e vídeo</a>
+<a href="#privacidade">07 · Privacidade</a>
+<a href="#pro">08 · Ubuntu Pro</a>
+<a href="#ssd">09 · SSD externo 2 TB</a>
+<a href="#samba">10 · Samba / Mac</a>
+<a href="#testes">11 · Testes finais</a>
+<a href="#diagnostico">12 · Diagnóstico</a>
+<a href="#fontes">Fontes oficiais</a>
+</nav>
+<main>
+<div class="hero-note"><strong>Estratégia recomendada:</strong> instalar o Ubuntu LTS no SSD interno; usar Proton VPN como VPN convencional; usar Tor Browser separadamente quando precisar da rede Tor; formatar a primeira partição externa em exFAT para compatibilidade direta com Windows/Linux; e usar Samba para o Mac acessar pela rede local.</div>
+
+<section id="decisoes">
+<h2><span class="step">00</span> Decisões importantes antes de começar</h2>
+<p class="desc">Evita misturar tecnologias que resolvem problemas diferentes.</p>
+<div class="grid2">
+<div class="tile"><strong>Ubuntu 26.04.1 LTS</strong><p>É a versão LTS atual indicada para uma instalação estável. O Ubuntu 26.10 é mais novo, mas tem ciclo curto de suporte. A ISO Desktop AMD64 tem cerca de 5,9 GB.</p></div>
+<div class="tile"><strong>Proton VPN ≠ Tor</strong><p>Proton VPN protege o tráfego entre o computador e o servidor VPN. Tor Browser encaminha a navegação pela rede Tor e normalmente é mais lento. Não são concorrentes equivalentes.</p></div>
+<div class="tile"><strong>exFAT ≠ Samba</strong><p>exFAT é o formato da partição que Windows e Linux podem ler diretamente. Samba é o serviço de rede que permitirá ao Mac acessar uma pasta compartilhada pelo Ubuntu.</p></div>
+<div class="tile"><strong>Partição 2</strong><p>Este roteiro reserva a segunda metade como ext4, para dados Linux. Se quiser que Windows também leia essa segunda partição diretamente, ela também deverá ser exFAT.</p></div>
+</div>
+<div class="warning"><strong>⚠️ Atenção:</strong> o SSD externo será apagado por completo na etapa 09. Não execute os comandos de particionamento/formatar antes de confirmar modelo, capacidade e dispositivo com <code>lsblk</code>. Nunca copie um exemplo como <code>/dev/sdb</code> sem verificar.</div>
+</section>
+
+<section id="pendrive">
+<h2><span class="step">01</span> Criar pendrive bootável do Ubuntu pelo terminal</h2>
+<p class="desc">Faça isso no Ubuntu que está funcionando agora. A imagem vem do servidor oficial do Ubuntu.</p>
+<div class="info">O Ubuntu 26.04.1 LTS é a opção recomendada neste guia. Um pendrive nominal de 8 GB fica próximo do mínimo; confirme que o download cabe e não use o pendrive para guardar outros arquivos durante a gravação.</div>
+<h3>1.1 Atualizar ferramentas e baixar a ISO</h3>
+<div class="code"><div class="codehead">TERMINAL · DOWNLOAD OFICIAL <button class="copy">Copiar</button></div><pre>sudo apt update
+sudo apt install -y wget curl
+mkdir -p ~/Downloads/ubuntu-install
+cd ~/Downloads/ubuntu-install
+wget https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso
+wget https://releases.ubuntu.com/26.04/SHA256SUMS</pre></div>
+<h3>1.2 Verificar integridade</h3>
+<div class="code"><div class="codehead">TERMINAL · CHECKSUM <button class="copy">Copiar</button></div><pre>grep 'ubuntu-26.04.1-desktop-amd64.iso' SHA256SUMS | sha256sum --check</pre></div>
+<p>O resultado esperado é <code>ubuntu-26.04.1-desktop-amd64.iso: OK</code>. Se falhar, não grave a imagem; baixe novamente.</p>
+<h3>1.3 Identificar o pendrive</h3>
+<div class="code"><div class="codehead">TERMINAL · IDENTIFICAÇÃO <button class="copy">Copiar</button></div><pre>lsblk -o NAME,SIZE,MODEL,TRAN,TYPE,FSTYPE,MOUNTPOINTS</pre></div>
+<p>Conecte o pendrive e rode o comando novamente. Compare as duas saídas. Identifique o disco inteiro, por exemplo <code>/dev/sdX</code>, e não uma partição como <code>/dev/sdX1</code>.</p>
+<div class="warning"><strong>⚠️ PARE E CONFIRA:</strong> os próximos comandos apagam o pendrive selecionado. Substitua <code>/dev/sdX</code> pelo dispositivo correto. Não use <code>/dev/sdX</code> literalmente.</div>
+<h3>1.4 Desmontar e gravar</h3>
+<div class="code"><div class="codehead">TERMINAL · SUBSTITUA sdX <button class="copy">Copiar</button></div><pre>sudo umount /dev/sdX* 2>/dev/null
+sudo dd if="$HOME/Downloads/ubuntu-install/ubuntu-26.04.1-desktop-amd64.iso" of=/dev/sdX bs=4M status=progress conv=fsync
+sync
+sudo eject /dev/sdX</pre></div>
+<p>Aguarde o retorno do prompt. Não remova o pendrive enquanto <code>dd</code> estiver trabalhando.</p>
+</section>
+
+<section id="instalar">
+<h2><span class="step">02</span> Instalar o Ubuntu no SSD interno</h2>
+<p class="desc">Reinicie com o pendrive conectado e escolha o dispositivo USB no menu de boot UEFI.</p>
+<ol>
+<li>Inicie pelo USB e escolha experimentar ou instalar o Ubuntu.</li>
+<li>Se possível, teste Wi-Fi, teclado, touchpad e vídeo na sessão Live.</li>
+<li>Na instalação, selecione o SSD interno de 500 GB como destino.</li>
+<li>Se a intenção for substituir o sistema antigo, escolha apagar o disco de destino somente depois de confirmar que é o SSD interno correto e que seus arquivos estão salvos.</li>
+<li>Use instalação normal ou mínima conforme preferência; habilite software de terceiros para gráficos/Wi-Fi e formatos de mídia, se oferecido.</li>
+<li>Reinicie e retire o pendrive quando o instalador solicitar.</li>
+</ol>
+<div class="warning">Não selecione o SSD externo de 2 TB como destino do Ubuntu. Ele será preparado separadamente como armazenamento de dados.</div>
+</section>
+
+<section id="atualizar">
+<h2><span class="step">03</span> Primeira atualização e ferramentas básicas</h2>
+<div class="code"><div class="codehead">TERMINAL · EXECUTAR APÓS A INSTALAÇÃO <button class="copy">Copiar</button></div><pre>sudo apt update
+sudo apt full-upgrade -y
+sudo apt install -y build-essential curl wget git ca-certificates gnupg \
+  software-properties-common ubuntu-drivers-common \
+  smartmontools nvme-cli usbutils pciutils \
+  unzip p7zip-full rar unrar
+sudo apt autoremove --purge -y
+sudo reboot</pre></div>
+<p>Após reiniciar, confira versão e hardware:</p>
+<div class="code"><div class="codehead">VERIFICAÇÃO <button class="copy">Copiar</button></div><pre>lsb_release -a
+uname -r
+free -h
+lsblk -o NAME,SIZE,MODEL,ROTA,TRAN,MOUNTPOINTS
+sudo ubuntu-drivers devices</pre></div>
+<p>Instale driver proprietário somente se o Ubuntu indicar necessidade para seu hardware.</p>
+</section>
+
+<section id="vpn">
+<h2><span class="step">04</span> VPN: Proton VPN ou Tor?</h2>
+<p class="desc">Para navegação comum, escolha Proton VPN. Tor é uma rede de anonimização usada pelo Tor Browser; não instale um “Tor VPN”.</p>
+<div class="grid2">
+<div class="tile"><strong style="color:var(--green)">Proton VPN — recomendação</strong><p>Mais adequado para uso diário e normalmente mais rápido que Tor. A velocidade depende do plano, servidor, distância e carga. O plano gratuito tem limitações de escolha de servidores.</p></div>
+<div class="tile"><strong style="color:var(--purple)">Tor Browser</strong><p>Mais privacidade contra rastreamento por meio de circuitos Tor, mas geralmente mais lento. Use o navegador Tor quando precisar da rede Tor, não como substituto de uma VPN para tudo.</p></div>
+</div>
+<h3>4.1 Instalar Proton VPN pelo repositório oficial</h3>
+<div class="code"><div class="codehead">TERMINAL · PACOTE OFICIAL PROTON <button class="copy">Copiar</button></div><pre>cd ~/Downloads
+wget https://repo.protonvpn.com/debian/dists/stable/main/binary-all/protonvpn-stable-release_1.0.10_all.deb
+echo "c8a9fffb4ebdd63db08ce7f11c9b0ac394064ae6a210feb9ab63f7d8d060a7 protonvpn-stable-release_1.0.10_all.deb" | sha256sum --check -
+sudo dpkg -i ./protonvpn-stable-release_1.0.10_all.deb
+sudo apt update
+sudo apt install -y proton-vpn-gnome-desktop</pre></div>
+<p>Abra o aplicativo Proton VPN no menu. A instalação oficial inclui interface gráfica e CLI; não use as duas ao mesmo tempo.</p>
+<h3>4.2 Comandos da CLI</h3>
+<div class="code"><div class="codehead">TERMINAL · PROTON VPN <button class="copy">Copiar</button></div><pre>protonvpn signin SEU_USUARIO
+protonvpn connect
+protonvpn disconnect</pre></div>
+<p>O comando <code>connect</code> escolhe o servidor mais rápido disponível no seu plano. Ao fazer login, digite a senha quando solicitada; ela não aparece enquanto você digita.</p>
+<div class="info">Para verificar o IP público antes e depois da conexão: <code>curl https://ipinfo.io/ip</code>. O IP deve mudar quando a VPN estiver conectada. Não confunda VPN com anonimato total.</div>
+</section>
+
+<section id="navegadores">
+<h2><span class="step">05</span> Instalar Brave e Tor Browser</h2>
+<h3>5.1 Brave — repositório oficial</h3>
+<div class="code"><div class="codehead">TERMINAL · BRAVE STABLE <button class="copy">Copiar</button></div><pre>sudo apt install -y curl
+sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg \
+  https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/brave-browser-release.sources \
+  https://brave-browser-apt-release.s3.brave.com/brave-browser.sources
+sudo apt update
+sudo apt install -y brave-browser</pre></div>
+<h3>5.2 Tor Browser — instalar pelo launcher</h3>
+<div class="code"><div class="codehead">TERMINAL · TOR BROWSER LAUNCHER <button class="copy">Copiar</button></div><pre>sudo add-apt-repository universe
+sudo apt update
+sudo apt install -y torbrowser-launcher
+torbrowser-launcher</pre></div>
+<p>O launcher inicia a obtenção do Tor Browser. Confira se a versão baixada é a atual e deixe o próprio navegador atualizar-se. Alternativamente, baixe o pacote Linux no site oficial do Tor Project e siga a instalação por terminal descrita na documentação.</p>
+<div class="warning">Não instale apenas o serviço <code>tor</code> esperando obter o Tor Browser: são coisas diferentes. Não combine Tor + VPN sem uma necessidade específica; isso pode criar problemas de conexão e não garante mais anonimato.</div>
+</section>
+
+<section id="midia">
+<h2><span class="step">06</span> Player e codecs de áudio/vídeo</h2>
+<p class="desc">O VLC é uma opção completa e prática. FFmpeg complementa com ferramentas de leitura, conversão e diagnóstico. Não existe garantia de reproduzir absolutamente todo arquivo: DRM, arquivos danificados e codecs patenteados podem impor limites.</p>
+<div class="code"><div class="codehead">TERMINAL · VLC + CODECS + FFMPEG <button class="copy">Copiar</button></div><pre>sudo apt update
+sudo add-apt-repository -y multiverse
+sudo apt update
+sudo apt install -y vlc ffmpeg ubuntu-restricted-extras \
+  gstreamer1.0-libav gstreamer1.0-plugins-bad \
+  gstreamer1.0-plugins-ugly gstreamer1.0-plugins-good \
+  gstreamer1.0-plugins-base</pre></div>
+<p>Durante a instalação de fontes Microsoft, pode surgir uma tela de licença no terminal. Use Tab/Enter para confirmar ou recusar conforme sua escolha.</p>
+<h3>Testes rápidos</h3>
+<div class="code"><div class="codehead">VERIFICAR INSTALAÇÃO <button class="copy">Copiar</button></div><pre>vlc --version
+ffmpeg -version
+ffprobe -hide_banner "arquivo.mp4"</pre></div>
+</section>
+
+<section id="privacidade">
+<h2><span class="step">07</span> Privacidade e segurança do Ubuntu</h2>
+<div class="code"><div class="codehead">TERMINAL · FIREWALL UFW <button class="copy">Copiar</button></div><pre>sudo apt install -y ufw
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw enable
+sudo ufw status verbose</pre></div>
+<p>Se for usar Samba, libere o compartilhamento apenas na rede local confiável, depois de confirmar a interface e a sub-rede:</p>
+<div class="code"><div class="codehead">EXEMPLO · AJUSTAR SUB-REDE ANTES DE EXECUTAR <button class="copy">Copiar</button></div><pre>sudo ufw allow from 192.168.1.0/24 to any app Samba</pre></div>
+<p>Substitua <code>192.168.1.0/24</code> pela sua rede real. Não abra Samba para a internet.</p>
+<h3>Configurações recomendadas</h3>
+<ul>
+<li>Instale atualizações regularmente: <code>sudo apt update && sudo apt upgrade</code>.</li>
+<li>Mantenha a tela bloqueada com senha e criptografia de disco se o risco de perda/roubo justificar (a criptografia precisa ser escolhida durante a instalação ou configurada com planejamento).</li>
+<li>Desative serviços de compartilhamento que não utiliza; não habilite login automático.</li>
+<li>Revise permissões de localização, câmera e microfone nas configurações de privacidade.</li>
+<li>Use senhas únicas e autenticação em dois fatores nos serviços online.</li>
+<li>Não instale scripts aleatórios com <code>curl | sudo bash</code>; prefira repositórios oficiais e confira assinaturas/checksums.</li>
+<li>Não desative atualizações automáticas de segurança sem motivo.</li>
+</ul>
+</section>
+
+<section id="pro">
+<h2><span class="step">08</span> Ubuntu Pro: vale ativar?</h2>
+<div class="success"><strong>Recomendação: sim, pode ativar gratuitamente para uso pessoal.</strong> O Ubuntu Pro pessoal é gratuito para até cinco máquinas físicas elegíveis e amplia a cobertura de manutenção de segurança em pacotes adicionais, além do Ubuntu LTS.</div>
+<div class="code"><div class="codehead">TERMINAL · VERIFICAR / ATIVAR <button class="copy">Copiar</button></div><pre>pro status
+sudo pro attach</pre></div>
+<p>Substitua o texto pelo token obtido na sua conta Ubuntu Pro. Depois:</p>
+<div class="code"><div class="codehead">CONFERIR SERVIÇOS <button class="copy">Copiar</button></div><pre>pro status --all</pre></div>
+<p>Não é obrigatório para usar o Ubuntu. Se preferir não criar uma conta Canonical, pode continuar com as atualizações padrão do sistema.</p>
+</section>
+
+<section id="ssd">
+<h2><span class="step">09</span> Preparar o SSD externo de 2 TB</h2>
+<p class="desc">Layout proposto: partição 1 exFAT para uso direto no Windows/Linux e também compartilhada ao Mac por Samba; partição 2 ext4 para dados Linux.</p>
+<table><tr><th>Partição</th><th>Tamanho aproximado</th><th>Formato</th><th>Uso</th></tr>
+<tr><td>Dados_Compartilhados</td><td>1 TB</td><td>exFAT</td><td>Windows + Linux direto; Mac via SMB</td></tr>
+<tr><td>Dados_Linux</td><td>1 TB</td><td>ext4</td><td>Linux direto; Mac pode acessar via Samba se compartilhada</td></tr></table>
+<div class="warning"><strong>⛔ ETAPA DESTRUTIVA:</strong> os comandos seguintes removem a tabela de partições e os dados do SSD externo escolhido. Confirme capacidade/modelo e desconecte outros discos externos para reduzir o risco. Faça backup antes.</div>
+<h3>9.1 Identificar o SSD correto</h3>
+<div class="code"><div class="codehead">TERMINAL · IDENTIFICAÇÃO OBRIGATÓRIA <button class="copy">Copiar</button></div><pre>lsblk -o NAME,SIZE,MODEL,SERIAL,TRAN,TYPE,FSTYPE,MOUNTPOINTS
+sudo fdisk -l</pre></div>
+<p>Localize o SSD USB de 2 TB, por exemplo <code>/dev/sdX</code>. Confirme o modelo, transporte USB e capacidade. Use o disco inteiro, sem número de partição.</p>
+<h3>9.2 Desmontar todas as partições do SSD</h3>
+<div class="code"><div class="codehead">SUBSTITUA /dev/sdX PELO SSD EXTERNO CONFIRMADO <button class="copy">Copiar</button></div><pre>sudo umount /dev/sdX?* 2>/dev/null</pre></div>
+<h3>9.3 Criar tabela GPT e duas partições</h3>
+<div class="code"><div class="codehead">⚠️ APAGA A TABELA DE PARTIÇÕES DO DISCO ESCOLHIDO <button class="copy">Copiar</button></div><pre>sudo parted /dev/sdX --script mklabel gpt
+sudo parted /dev/sdX --script mkpart primary exfat 1MiB 50%
+sudo parted /dev/sdX --script mkpart primary ext4 50% 100%
+sudo partprobe /dev/sdX
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS /dev/sdX</pre></div>
+<p>Em um dispositivo SATA/USB típico, as partições serão <code>/dev/sdX1</code> e <code>/dev/sdX2</code>. Confirme com <code>lsblk</code>; não suponha os nomes.</p>
+<h3>9.4 Formatar</h3>
+<div class="code"><div class="codehead">⚠️ FORMATA AS DUAS PARTIÇÕES <button class="copy">Copiar</button></div><pre>sudo apt install -y exfatprogs
+sudo mkfs.exfat -n DADOS_COMPARTILHADOS /dev/sdX1
+sudo mkfs.ext4 -L DADOS_LINUX /dev/sdX2</pre></div>
+<h3>9.5 Montar e conferir</h3>
+<div class="code"><div class="codehead">TERMINAL · MONTAGEM DE TESTE <button class="copy">Copiar</button></div><pre>sudo mkdir -p /mnt/dados-compartilhados /mnt/dados-linux
+sudo mount /dev/sdX1 /mnt/dados-compartilhados
+sudo mount /dev/sdX2 /mnt/dados-linux
+df -hT
+lsblk -f</pre></div>
+<p>Teste escrita e leitura:</p>
+<div class="code"><div class="codehead">TESTE DE ESCRITA <button class="copy">Copiar</button></div><pre>echo "Teste Ubuntu $(date)" | sudo tee /mnt/dados-compartilhados/teste-ubuntu.txt
+cat /mnt/dados-compartilhados/teste-ubuntu.txt
+sudo sync</pre></div>
+<h3>9.6 Montagem automática após reiniciar (UUID)</h3>
+<div class="code"><div class="codehead">OBTER UUID <button class="copy">Copiar</button></div><pre>sudo blkid /dev/sdX1 /dev/sdX2</pre></div>
+<p>Copie os UUIDs reais. Edite o fstab:</p>
+<div class="code"><div class="codehead">EDITAR FSTAB <button class="copy">Copiar</button></div><pre>sudo nano /etc/fstab</pre></div>
+<p>Adicione duas linhas, substituindo os UUIDs pelos valores retornados. Para exFAT, substitua <code>1000</code> pelo resultado de <code>id -u</code> e <code>id -g</code> se forem diferentes:</p>
+<div class="code"><div class="codehead">MODELO DE LINHAS — NÃO COPIAR SEM TROCAR UUID <button class="copy">Copiar</button></div><pre>UUID=UUID_DA_PARTICAO_EXFAT /mnt/dados-compartilhados exfat defaults,nofail,uid=1000,gid=1000,umask=0022 0 0
+UUID=UUID_DA_PARTICAO_EXT4 /mnt/dados-linux ext4 defaults,nofail 0 2</pre></div>
+<p>Validar antes de reiniciar:</p>
+<div class="code"><div class="codehead">TESTAR FSTAB <button class="copy">Copiar</button></div><pre>sudo mount -a
+findmnt /mnt/dados-compartilhados
+findmnt /mnt/dados-linux</pre></div>
+<div class="info">Se o SSD externo nem sempre estiver conectado, <code>nofail</code> evita que a inicialização fique bloqueada por sua ausência. Não desconecte o SSD enquanto houver cópias ou gravações em andamento; use desmontagem/ejeção segura.</div>
+</section>
+
+<section id="samba">
+<h2><span class="step">10</span> Samba: compartilhar com o Mac pela rede</h2>
+<p class="desc">O Ubuntu será o servidor. O Mac conecta por SMB na rede local; o disco continua ligado por USB ao notebook Ubuntu. Não é necessário instalar Samba no Mac.</p>
+<h3>10.1 Instalar Samba e criar usuário de acesso</h3>
+<div class="code"><div class="codehead">TERMINAL · INSTALAÇÃO <button class="copy">Copiar</button></div><pre>sudo apt install -y samba
+sudo smbpasswd -a "$USER"
+sudo systemctl enable --now smbd</pre></div>
+<p>Defina uma senha própria para o compartilhamento Samba quando solicitado. Não precisa ser igual à senha do Ubuntu.</p>
+<h3>10.2 Garantir montagem do SSD e permissões</h3>
+<p>Confirme que <code>/mnt/dados-compartilhados</code> está montado e que seu usuário consegue criar arquivos. Se o exFAT estiver montado com UID/GID do seu usuário, não precisa alterar permissões com chmod.</p>
+<div class="code"><div class="codehead">CONFERIR <button class="copy">Copiar</button></div><pre>findmnt /mnt/dados-compartilhados
+id
+touch /mnt/dados-compartilhados/teste-samba-local.txt</pre></div>
+<h3>10.3 Configurar compartilhamento com senha</h3>
+<p>Abra a configuração:</p>
+<div class="code"><div class="codehead">EDITAR CONFIGURAÇÃO <button class="copy">Copiar</button></div><pre>sudo nano /etc/samba/smb.conf</pre></div>
+<p>Adicione ao final do arquivo. O caminho aponta para a partição exFAT já montada:</p>
+<div class="code"><div class="codehead">SEÇÃO SAMBA — ACESSO AUTENTICADO <button class="copy">Copiar</button></div><pre>[Arquivos]
+   path = /mnt/dados-compartilhados
+   browseable = yes
+   read only = no
+   guest ok = no
+   valid users = SEU_USUARIO
+   force user = SEU_USUARIO
+   create mask = 0664
+   directory mask = 0775</pre></div>
+<p>Troque <code>SEU_USUARIO</code> pelo nome retornado por <code>whoami</code>. Não deixe o texto de exemplo literalmente.</p>
+<h3>10.4 Validar e reiniciar serviço</h3>
+<div class="code"><div class="codehead">TERMINAL · VALIDAR SAMBA <button class="copy">Copiar</button></div><pre>testparm
+sudo systemctl restart smbd
+sudo systemctl status smbd --no-pager
+hostname -I</pre></div>
+<p>Anote o IP local do notebook. Se o firewall estiver ativo, libere Samba apenas para a sua sub-rede local (veja seção 07).</p>
+<h3>10.5 Conectar pelo Mac</h3>
+<ol>
+<li>No Mac, Finder → Ir → Conectar ao servidor.</li>
+<li>Digite <code>smb://IP_DO_UBUNTU/Arquivos</code>, substituindo pelo IP real.</li>
+<li>Escolha usuário registrado e informe o nome de usuário e a senha Samba.</li>
+<li>Crie uma pasta de teste, copie um arquivo pequeno e abra-o novamente.</li>
+</ol>
+<h3>10.6 Conectar pelo Windows</h3>
+<p>O Windows pode acessar diretamente a partição exFAT quando o SSD estiver conectado por USB. Também pode acessar Samba pela rede digitando <code>\\IP_DO_UBUNTU\Arquivos</code> no Explorador de Arquivos.</p>
+</section>
+
+<section id="testes">
+<h2><span class="step">11</span> Testes finais em cada sistema</h2>
+<table><tr><th>Teste</th><th>Como fazer</th><th>Resultado esperado</th></tr>
+<tr><td>Ubuntu direto</td><td>Criar, copiar, renomear e apagar arquivo em /mnt/dados-compartilhados</td><td>Leitura e escrita sem erro</td></tr>
+<tr><td>Windows USB</td><td>Conectar SSD e abrir a unidade exFAT</td><td>Partição compartilhada aparece; criar arquivo de teste</td></tr>
+<tr><td>Mac via rede</td><td>Finder → smb://IP/Arquivos</td><td>Login Samba e leitura/escrita</td></tr>
+<tr><td>Windows via rede</td><td>Explorador → \\IP\Arquivos</td><td>Login Samba e leitura/escrita</td></tr>
+<tr><td>Após reiniciar Ubuntu</td><td>findmnt /mnt/dados-compartilhados</td><td>SSD montado automaticamente quando conectado</td></tr>
+</table>
+<div class="success">Faça o teste de cópia com arquivos pequenos primeiro. Só depois transfira lotes grandes de fotos, vídeos e documentos. Compare tamanho e abra alguns arquivos no sistema de destino.</div>
+</section>
+
+<section id="diagnostico">
+<h2><span class="step">12</span> Diagnóstico se o SSD voltar a ficar lento ou apresentar erros</h2>
+<div class="code"><div class="codehead">SAÚDE E DISPOSITIVOS <button class="copy">Copiar</button></div><pre>lsblk -o NAME,SIZE,MODEL,SERIAL,ROTA,TRAN,FSTYPE,MOUNTPOINTS
+sudo smartctl --scan
+sudo smartctl -a /dev/sdX
+dmesg -T | tail -n 80
+journalctl -p 3 -b --no-pager</pre></div>
+<p>Substitua <code>/dev/sdX</code> pelo disco correto. Alguns adaptadores USB não repassam dados SMART; nesse caso, tente <code>sudo smartctl -a -d sat /dev/sdX</code> somente se o dispositivo suportar SAT.</p>
+<div class="warning">Como o Ubuntu instalado anteriormente ficou muito mais lento que a sessão Live, não atribua o problema automaticamente ao sistema operacional. Verifique saúde do SSD, erros de I/O, memória, temperatura e mensagens do kernel antes de reinstalar repetidamente.</div>
+</section>
+
+<section id="fontes">
+<h2>Fontes oficiais e documentação</h2>
+<ul>
+<li><a href="https://ubuntu.com/download/desktop" target="_blank" rel="noopener">Ubuntu Desktop — download e versões</a></li>
+<li><a href="https://ubuntu.com/desktop/docs/en/latest/how-to/create-a-bootable-usb-stick/" target="_blank" rel="noopener">Ubuntu — criar USB pelo terminal com dd</a></li>
+<li><a href="https://protonvpn.com/support/linux-vpn-debian-ubuntu" target="_blank" rel="noopener">Proton VPN — instalação oficial para Ubuntu</a></li>
+<li><a href="https://protonvpn.com/support/use-linux-cli" target="_blank" rel="noopener">Proton VPN — comandos CLI</a></li>
+<li><a href="https://brave.com/pt-br/linux/" target="_blank" rel="noopener">Brave — instalação oficial Linux</a></li>
+<li><a href="https://support.torproject.org/tor-browser/getting-started/installing/" target="_blank" rel="noopener">Tor Project — instalação do Tor Browser</a></li>
+<li><a href="https://ubuntu.com/server/docs/how-to/samba/file-server/" target="_blank" rel="noopener">Ubuntu — Samba file server</a></li>
+<li><a href="https://ubuntu.com/pro" target="_blank" rel="noopener">Ubuntu Pro — uso pessoal</a></li>
+<li><a href="https://docs.kernel.org/filesystems/exfat.html" target="_blank" rel="noopener">Linux Kernel — suporte exFAT</a></li>
+</ul>
+</section>
+<footer>Guia preparado para a configuração descrita nesta conversa. Confirme nomes de dispositivos, UUIDs, sub-rede e nome de usuário antes de executar os trechos indicados como exemplos. Os comandos destrutivos nunca devem ser executados por tentativa.</footer>
+</main>
+</div>
+</div>
+<script>
+document.querySelectorAll('.code').forEach(block=>{
+ const btn=block.querySelector('.copy');
+ btn.addEventListener('click',async()=>{
+  const text=block.querySelector('pre').innerText;
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copiado ✓';}
+  catch(e){btn.textContent='Selecione e copie';}
+  setTimeout(()=>btn.textContent='Copiar',1800);
+ });
+});
+</script>
+</body>
+</html>

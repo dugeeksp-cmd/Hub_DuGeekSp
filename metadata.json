@@ -1,0 +1,6 @@
+{
+  "name": "Hub Central DuGeekSP",
+  "description": "Estratégia, Design & Desenvolvimento — Hub centralizador de projetos, guias, painéis administrativos e ferramentas DuGeekSP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
