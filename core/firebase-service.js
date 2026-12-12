@@ -19,6 +19,7 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   onSnapshot,
   orderBy,
   query,
@@ -39,8 +40,18 @@ export const firebaseConfig = {
   appId: '1:917956200261:web:6e32a08f0f49234d6a202c',
 };
 
+function createFirestoreInstance(firebaseApp) {
+  try {
+    return initializeFirestore(firebaseApp, {
+      experimentalForceLongPolling: true,
+    });
+  } catch {
+    return getFirestore(firebaseApp);
+  }
+}
+
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+export const db = createFirestoreInstance(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -654,6 +665,9 @@ export function stripUndefinedDeep(value) {
 }
 
 export async function testFirestoreConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { ok: false, error: 'Navegador offline.' };
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return { ok: true };
@@ -898,6 +912,9 @@ export async function syncAppVersionWithFirestore() {
   if (typeof window === 'undefined') {
     return { status: 'ssr', appVersion: APP_VERSION };
   }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { status: 'offline', appVersion: APP_VERSION };
+  }
 
   const versionRef = doc(db, 'sistema_config', 'versao');
 
@@ -960,11 +977,20 @@ export async function syncAppVersionWithFirestore() {
     emit('version:synced', { appVersion: APP_VERSION, serverVersion: serverVersionRaw, action: 'matched' });
     return { status: 'matched', appVersion: APP_VERSION, serverVersion: serverVersionRaw };
   } catch (err) {
+    const code = err && typeof err === 'object' && typeof err.code === 'string' ? err.code : '';
+    const msg = err instanceof Error ? err.message : String(err);
+    if (code === 'unavailable' || msg.toLowerCase().includes('offline')) {
+      return {
+        status: 'offline',
+        appVersion: APP_VERSION,
+        error: msg,
+      };
+    }
     console.warn('[HubVersion] Falha ao consultar sistema_config/versao no servidor:', err);
     return {
       status: 'error',
       appVersion: APP_VERSION,
-      error: err instanceof Error ? err.message : String(err),
+      error: msg,
     };
   }
 }
@@ -993,7 +1019,9 @@ export function initRealtimeVersionControl() {
           }
         },
         (err) => {
-          console.warn('[HubVersion] Listener em tempo real indisponível:', err);
+          if (err?.code !== 'unavailable') {
+            console.warn('[HubVersion] Listener em tempo real indisponível:', err);
+          }
         }
       );
     } catch {

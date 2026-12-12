@@ -19,6 +19,7 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   onSnapshot,
   orderBy,
   query,
@@ -38,7 +39,16 @@ export const firebaseConfig = {
 
 // Instância única inicializada e exportada para todo o Hub DuGeekSP
 export const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+function createFirestoreInstance(firebaseApp) {
+  try {
+    return initializeFirestore(firebaseApp, {
+      experimentalForceLongPolling: true,
+    });
+  } catch {
+    return getFirestore(firebaseApp);
+  }
+}
+export const db = createFirestoreInstance(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 

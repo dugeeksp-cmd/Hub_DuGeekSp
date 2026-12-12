@@ -387,7 +387,11 @@ function renderConnectionStatusUI() {
 async function runConnectionCheck() {
   state.heartbeatChecking = true;
   renderConnectionStatusUI();
-  const res = await HubCore.checkFirestoreConnectionHeartbeat();
+  let res = await HubCore.checkFirestoreConnectionHeartbeat();
+  if (!res.ok && res.code === 'unavailable' && typeof navigator !== 'undefined' && navigator.onLine !== false) {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    res = await HubCore.checkFirestoreConnectionHeartbeat();
+  }
   state.heartbeatChecking = false;
   state.heartbeatFailed = !res.ok;
   state.heartbeatMessage = res.ok
@@ -2235,6 +2239,10 @@ renderSidebars();
 
 HubCore.subscribeFirestoreSyncStatus((status) => {
   state.syncStatus = status;
+  if (status.state === 'online') {
+    state.heartbeatFailed = false;
+    state.heartbeatMessage = '';
+  }
   renderConnectionStatusUI();
 });
 void runConnectionCheck();
