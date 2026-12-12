@@ -1,4 +1,4 @@
-import { APP_VERSION, HubCore } from './firebase-service.js?v=2.5';
+import { APP_VERSION, HubCore } from './firebase-service.js?v=2.6';
 
 const ASSET_VERSION = APP_VERSION;
 const THEME_STORAGE_KEY = 'dugeeksp_hub_theme';
@@ -1532,6 +1532,10 @@ function setupStageReorderDelegation() {
   if (!stage) return;
 
   stage.addEventListener('click', (e) => {
+    if (e.target.closest('#hub-retry-modules-btn')) {
+      void reloadModules(true);
+      return;
+    }
     const btn = e.target.closest('[data-move-layer]');
     if (!btn) return;
     moveLayer(btn.getAttribute('data-move-layer'), btn.getAttribute('data-dir'));
@@ -1579,30 +1583,94 @@ function setupStageReorderDelegation() {
 // ============================================================================
 // CARREGAMENTO PLUG-AND-PLAY COM AUTO-DESCOBERTA (listar_modulos.php -> registry.json)
 // ============================================================================
+async function fetchJsonSafe(url, label) {
+  const res = await fetch(url, { cache: 'no-store' });
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`${label} retornou HTTP ${res.status}`);
+  }
+  const trimmed = text.trim();
+  if (trimmed.startsWith('<!doctype') || trimmed.startsWith('<html') || trimmed.startsWith('<?php')) {
+    throw new Error(`${label} retornou HTML/PHP inválido em vez de JSON (possível 404).`);
+  }
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    throw new Error(`${label} contém JSON inválido.`);
+  }
+}
+
+function renderModuleLoadErrorsBanner(stage, errors) {
+  const existing = document.getElementById('hub-module-load-errors');
+  if (existing) existing.remove();
+  if (!stage || !Array.isArray(errors) || errors.length === 0) return;
+
+  const box = document.createElement('div');
+  box.id = 'hub-module-load-errors';
+  box.className = 'panel-card hub-alert-danger';
+  box.style.marginBottom = '16px';
+  box.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1 1 260px;">
+        <div class="font-display" style="font-size:15px;font-weight:800;margin-bottom:6px;">
+          ⚠️ Falha ao carregar ${errors.length === 1 ? '1 recurso modular' : `${errors.length} recursos modulares`}
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;">
+          ${errors
+            .map(
+              (item) =>
+                `<li><code>${HubCore.escapeHtml(item.file)}</code>: ${HubCore.escapeHtml(item.message)}</li>`
+            )
+            .join('')}
+        </ul>
+      </div>
+      <button type="button" id="hub-retry-modules-btn" class="btn btn--secondary btn--sm tactile">
+        🔄 Tentar Novamente
+      </button>
+    </div>`;
+  stage.prepend(box);
+}
+
 async function fetchAllManifests() {
-  const discovered = await HubCore.listDiscoveredModules();
-  if (discovered.ok && Array.isArray(discovered.modules)) {
-    return discovered.modules.filter(Boolean).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  const failed = [];
+  try {
+    const discovered = await HubCore.listDiscoveredModules();
+    if (discovered?.ok && Array.isArray(discovered.modules)) {
+      const validModules = discovered.modules
+        .filter(Boolean)
+        .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+      return { manifests: validModules, errors: failed, source: 'listar_modulos.php' };
+    }
+  } catch (err) {
+    console.warn('Falha ao consultar modulos/listar_modulos.php, ativando fallback registry.json:', err);
   }
 
   const cacheBuster = state.reloadNonce ? `v=${ASSET_VERSION}&t=${state.reloadNonce}` : `v=${ASSET_VERSION}`;
-  const regRes = await fetch(`./modulos/registry.json?${cacheBuster}`, { cache: 'no-store' });
-  const moduleIds = await regRes.json();
+  const registryPath = `./modulos/registry.json?${cacheBuster}`;
+  const moduleIds = await fetchJsonSafe(registryPath, './modulos/registry.json');
+  if (!Array.isArray(moduleIds)) {
+    throw new Error('./modulos/registry.json não retornou uma lista de módulos válida.');
+  }
 
   const manifests = await Promise.all(
     moduleIds.map(async (id) => {
+      const manifestFile = `./modulos/${id}/manifest.json`;
       try {
-        const res = await fetch(`./modulos/${id}/manifest.json?${cacheBuster}`, { cache: 'no-store' });
-        if (!res.ok) return null;
-        return await res.json();
+        return await fetchJsonSafe(`${manifestFile}?${cacheBuster}`, manifestFile);
       } catch (err) {
-        console.error(`Falha ao carregar manifest.json do módulo "${id}":`, err);
+        const message = err instanceof Error ? err.message : String(err);
+        console.error(`Falha ao carregar ${manifestFile}:`, err);
+        failed.push({ file: manifestFile, message });
         return null;
       }
     })
   );
 
-  return manifests.filter(Boolean).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  return {
+    manifests: manifests.filter(Boolean).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)),
+    errors: failed,
+    source: 'registry.json',
+  };
 }
 
 async function reloadModules(isHotReload = false) {
@@ -1614,69 +1682,96 @@ async function reloadModules(isHotReload = false) {
     state.reloadNonce = Date.now();
   }
 
-  state.manifests = await fetchAllManifests();
+  const loadErrors = [];
 
-  const principalIds = state.manifests.filter((m) => m.group === 'principal').map((m) => m.id);
-  state.layerOrder = normalizeOrder(state.layerOrder, principalIds);
-
-  if (!isHotReload) {
-    await loadRemoteOrderFromFirestore();
-    stage.innerHTML = '';
-  }
-
-  renderSidebars();
-
-  const mountTargets = [];
-  for (const manifest of state.manifests) {
-    if (state.mountedModules.has(manifest.id)) {
-      continue;
+  try {
+    const discovery = await fetchAllManifests();
+    state.manifests = discovery.manifests;
+    if (Array.isArray(discovery.errors) && discovery.errors.length > 0) {
+      loadErrors.push(...discovery.errors);
     }
 
-    if (manifest.group === 'principal') {
-      let shell = document.getElementById(`hub-layer-${manifest.id}`);
-      let contentBox = document.getElementById(`hub-module-root-${manifest.id}`);
-      if (!shell) {
-        shell = document.createElement('div');
-        shell.id = `hub-layer-${manifest.id}`;
-        shell.className = 'layer-shell';
-        shell.setAttribute('data-layer-id', manifest.id);
+    const principalIds = state.manifests.filter((m) => m.group === 'principal').map((m) => m.id);
+    state.layerOrder = normalizeOrder(state.layerOrder, principalIds);
 
-        contentBox = document.createElement('div');
-        contentBox.id = `hub-module-root-${manifest.id}`;
-        shell.appendChild(contentBox);
-        stage.appendChild(shell);
-      }
-      mountTargets.push({ manifest, container: contentBox });
-    } else {
-      let slot = document.getElementById(`hub-module-root-${manifest.id}`);
-      if (!slot) {
-        slot = document.createElement('div');
-        slot.id = `hub-module-root-${manifest.id}`;
-        modalHost.appendChild(slot);
-      }
-      mountTargets.push({ manifest, container: slot });
+    if (!isHotReload) {
+      await Promise.race([
+        loadRemoteOrderFromFirestore(),
+        new Promise((resolve) => setTimeout(resolve, 3500)),
+      ]);
+      stage.innerHTML = '';
     }
-  }
 
-  applyStageVisibilityAndOrder();
+    renderSidebars();
 
-  const cacheSuffix = state.reloadNonce ? `?v=${ASSET_VERSION}&t=${state.reloadNonce}` : `?v=${ASSET_VERSION}`;
-  await Promise.all(
-    mountTargets.map(async ({ manifest, container }) => {
-      try {
-        const mod = await import(`../modulos/${manifest.id}/module.js${cacheSuffix}`);
-        if (typeof mod.mount === 'function') {
+    const mountTargets = [];
+    for (const manifest of state.manifests) {
+      if (state.mountedModules.has(manifest.id)) {
+        continue;
+      }
+
+      if (manifest.group === 'principal') {
+        let shell = document.getElementById(`hub-layer-${manifest.id}`);
+        let contentBox = document.getElementById(`hub-module-root-${manifest.id}`);
+        if (!shell) {
+          shell = document.createElement('div');
+          shell.id = `hub-layer-${manifest.id}`;
+          shell.className = 'layer-shell';
+          shell.setAttribute('data-layer-id', manifest.id);
+
+          contentBox = document.createElement('div');
+          contentBox.id = `hub-module-root-${manifest.id}`;
+          shell.appendChild(contentBox);
+          stage.appendChild(shell);
+        }
+        mountTargets.push({ manifest, container: contentBox });
+      } else {
+        let slot = document.getElementById(`hub-module-root-${manifest.id}`);
+        if (!slot) {
+          slot = document.createElement('div');
+          slot.id = `hub-module-root-${manifest.id}`;
+          modalHost.appendChild(slot);
+        }
+        mountTargets.push({ manifest, container: slot });
+      }
+    }
+
+    applyStageVisibilityAndOrder();
+
+    const cacheSuffix = state.reloadNonce ? `?v=${ASSET_VERSION}&t=${state.reloadNonce}` : `?v=${ASSET_VERSION}`;
+    await Promise.all(
+      mountTargets.map(async ({ manifest, container }) => {
+        const moduleRelPath = `./modulos/${manifest.id}/module.js`;
+        try {
+          const mod = await import(/* @vite-ignore */ `../modulos/${manifest.id}/module.js${cacheSuffix}`);
+          if (typeof mod.mount !== 'function') {
+            throw new Error(`O arquivo ${moduleRelPath} não exporta a função mount(container, HubCore).`);
+          }
           await mod.mount(container, HubCore);
           state.mountedModules.set(manifest.id, mod);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error(`Erro ao montar módulo "${manifest.id}" (${moduleRelPath}):`, err);
+          loadErrors.push({ file: moduleRelPath, message: msg });
+          container.innerHTML = `<div class="panel-card hub-alert-danger">Erro ao carregar <strong>${HubCore.escapeHtml(manifest.title || manifest.id)}</strong> (<code>${HubCore.escapeHtml(moduleRelPath)}</code>): ${HubCore.escapeHtml(msg)}</div>`;
         }
-      } catch (err) {
-        console.error(`Erro ao montar módulo "${manifest.id}":`, err);
-        container.innerHTML = `<div class="panel-card hub-alert-danger">Erro ao carregar módulo <strong>${HubCore.escapeHtml(manifest.title)}</strong>.</div>`;
-      }
-    })
-  );
+      })
+    );
 
-  applyStageVisibilityAndOrder();
+    applyStageVisibilityAndOrder();
+    renderModuleLoadErrorsBanner(stage, loadErrors);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('Erro crítico ao inicializar módulos do Hub:', err);
+    if (!isHotReload) {
+      stage.innerHTML = '';
+    }
+    renderSidebars();
+    renderModuleLoadErrorsBanner(stage, [
+      ...loadErrors,
+      { file: './modulos/listar_modulos.php → ./modulos/registry.json', message: msg },
+    ]);
+  }
 }
 
 // ============================================================================
@@ -2057,13 +2152,26 @@ function syncAuthViews() {
     HubCore.setContext('trabalho');
     renderContextToggleUI();
 
-    void reloadModules(false).then(() => {
-      if (HubCore.pendingQuickAction) {
-        const qa = HubCore.pendingQuickAction;
-        HubCore.pendingQuickAction = null;
-        void handleIncomingQuickAction(qa);
-      }
-    });
+    void reloadModules(false)
+      .then(() => {
+        if (HubCore.pendingQuickAction) {
+          const qa = HubCore.pendingQuickAction;
+          HubCore.pendingQuickAction = null;
+          void handleIncomingQuickAction(qa);
+        }
+      })
+      .catch((err) => {
+        const stage = document.getElementById('hub-main-stage');
+        if (stage) {
+          stage.innerHTML = '';
+          renderModuleLoadErrorsBanner(stage, [
+            {
+              file: './core/hub-loader.js',
+              message: err instanceof Error ? err.message : String(err),
+            },
+          ]);
+        }
+      });
   } else {
     renderContextToggleUI();
   }

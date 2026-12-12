@@ -66,7 +66,7 @@ export const COLLECTIONS = {
   FILES: 'utilitarios_arquivos',
 };
 
-export const APP_VERSION = '2.5';
+export const APP_VERSION = '2.6';
 export const HUB_VERSION = `v.${APP_VERSION}`;
 
 const SESSION_KEY = 'dugeeksp_hub_session_v1';

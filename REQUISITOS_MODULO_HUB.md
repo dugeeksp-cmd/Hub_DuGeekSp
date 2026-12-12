@@ -1,7 +1,7 @@
-# REQUISITOS_MODULO_HUB.md — Manual Oficial de SDK & Design System (Hub Central DuGeekSP v.2.5)
+# REQUISITOS_MODULO_HUB.md — Manual Oficial de SDK & Design System (Hub Central DuGeekSP v.2.6)
 
 > **INSTRUÇÃO PARA INTELIGÊNCIAS ARTIFICIAIS (Gemini, ChatGPT, Claude, etc.):**
-> Você está desenvolvendo um **módulo Plug-and-Play** para o ecossistema **Hub Central DuGeekSP (v.2.5)**.
+> Você está desenvolvendo um **módulo Plug-and-Play** para o ecossistema **Hub Central DuGeekSP (v.2.6)**.
 > Leia e obedeça **100% das regras deste contrato técnico** antes de escrever qualquer linha de código. Qualquer violação impedirá a instalação do pacote `.zip` no Hub.
 
 ---
