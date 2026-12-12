@@ -23,10 +23,19 @@ const SEARCH_ENGINES = [
 ];
 
 export async function mount(container, HubCore) {
+  const favDefaults = HubCore.getModuleSettings('favoritos', {
+    browserProfiles: [...BROWSER_PROFILES],
+    defaultProfile: BROWSER_PROFILES[0],
+    defaultCategoryId: 'ucat_geral',
+  });
+
   const local = {
     sites: [],
     categories: [...DEFAULT_CATEGORIES],
     agents: [],
+    browserProfiles: Array.isArray(favDefaults.browserProfiles) && favDefaults.browserProfiles.length > 0 ? favDefaults.browserProfiles : [...BROWSER_PROFILES],
+    defaultProfile: favDefaults.defaultProfile || BROWSER_PROFILES[0],
+    defaultCategoryId: favDefaults.defaultCategoryId || 'ucat_geral',
     activeCategoryId: 'all',
     searchQuery: '',
     editMode: false,
@@ -38,8 +47,8 @@ export async function mount(container, HubCore) {
     editingSite: null,
     siteUrl: '',
     siteName: '',
-    siteCatId: 'ucat_geral',
-    siteProfile: BROWSER_PROFILES[0],
+    siteCatId: favDefaults.defaultCategoryId || 'ucat_geral',
+    siteProfile: favDefaults.defaultProfile || BROWSER_PROFILES[0],
     siteContext: 'trabalho',
     newCatName: '',
     editingAgent: null,
@@ -187,7 +196,7 @@ export async function mount(container, HubCore) {
             <button type="button" class="btn btn--sm tactile ${local.editMode ? 'btn--danger' : 'btn--secondary'}" data-action="fav-toggle-edit">
               ${local.editMode ? 'Concluir Edição' : 'Editar Links'}
             </button>
-            <button type="button" class="btn btn--secondary btn--sm tactile" data-action="fav-bookmarklet">📌 Bookmarklet</button>
+            <button type="button" class="btn btn--secondary btn--sm tactile" data-action="fav-bookmarklet">🔖 Criar Botão de Favorito</button>
             <button type="button" class="btn btn--secondary btn--sm tactile" data-action="fav-quick-search">🔎 Busca (Ctrl+K)</button>
           </div>
         </div>
@@ -278,7 +287,7 @@ export async function mount(container, HubCore) {
                 <div>
                   <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;" for="fav-site-profile">Perfil / Navegador</label>
                   <select id="fav-site-profile" class="field-select">
-                    ${BROWSER_PROFILES.map((p) => `<option value="${HubCore.escapeHtml(p)}" ${local.siteProfile === p ? 'selected' : ''}>${HubCore.escapeHtml(p)}</option>`).join('')}
+                    ${local.browserProfiles.map((p) => `<option value="${HubCore.escapeHtml(p)}" ${local.siteProfile === p ? 'selected' : ''}>${HubCore.escapeHtml(p)}</option>`).join('')}
                   </select>
                 </div>
               </div>
@@ -538,8 +547,8 @@ export async function mount(container, HubCore) {
     local.editingSite = site;
     local.siteUrl = prefill?.url || site?.url || '';
     local.siteName = prefill?.title || site?.name || '';
-    local.siteCatId = site?.categoryId || local.categories[0]?.id || 'ucat_geral';
-    local.siteProfile = site?.browserProfile || BROWSER_PROFILES[0];
+    local.siteCatId = site?.categoryId || local.defaultCategoryId || local.categories[0]?.id || 'ucat_geral';
+    local.siteProfile = site?.browserProfile || local.defaultProfile || local.browserProfiles[0] || BROWSER_PROFILES[0];
     local.siteContext = site?.context || HubCore.currentContext || 'trabalho';
     local.formError = '';
     renderModal();
@@ -710,8 +719,7 @@ export async function mount(container, HubCore) {
       HubCore.emit('favoritos:edit-mode-changed', local.editMode);
       renderMain();
     } else if (action === 'fav-bookmarklet') {
-      local.modalType = 'bookmarklet';
-      renderModal();
+      HubCore.openBookmarkletGenerator('site');
     } else if (action === 'fav-quick-search') {
       local.modalType = 'quick-search';
       renderModal();
@@ -858,6 +866,16 @@ export async function mount(container, HubCore) {
     if (local.modalType === 'quick-search') renderModal();
   });
 
+  HubCore.on('module:settings-changed', ({ moduleId, settings }) => {
+    if (moduleId !== 'favoritos' || !settings) return;
+    if (Array.isArray(settings.browserProfiles) && settings.browserProfiles.length > 0) {
+      local.browserProfiles = settings.browserProfiles;
+    }
+    if (settings.defaultProfile) local.defaultProfile = settings.defaultProfile;
+    if (settings.defaultCategoryId) local.defaultCategoryId = settings.defaultCategoryId;
+    renderMain();
+  });
+
   renderMain();
 
   if (HubCore.pendingBookmarklet) {
@@ -933,4 +951,136 @@ export async function mount(container, HubCore) {
       .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     renderMain();
   });
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('favoritos', {
+    browserProfiles: [...BROWSER_PROFILES],
+    defaultProfile: BROWSER_PROFILES[0],
+    defaultCategoryId: 'ucat_geral',
+  });
+  let categories = [...DEFAULT_CATEGORIES];
+
+  function render() {
+    const profiles = Array.isArray(cfg.browserProfiles) && cfg.browserProfiles.length ? cfg.browserProfiles : [...BROWSER_PROFILES];
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">⭐ Preferências de Favoritos & Links</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Defina categoria padrão, perfis de navegador e gerencie pastas de favoritos.</p>
+          </div>
+          <button type="button" class="btn btn--primary btn--sm tactile" id="fav-set-open-bm">🔖 Criar Botão de Favorito</button>
+        </div>
+
+        <div class="hub-grid-2">
+          <div>
+            <label for="fav-set-def-cat" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Categoria Padrão para Novos Links</label>
+            <select id="fav-set-def-cat" class="field-select">
+              ${categories.map((c) => `<option value="${HubCore.escapeHtml(c.id)}" ${cfg.defaultCategoryId === c.id ? 'selected' : ''}>${HubCore.escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="fav-set-def-prof" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Perfil / Navegador Padrão</label>
+            <select id="fav-set-def-prof" class="field-select">
+              ${profiles.map((p) => `<option value="${HubCore.escapeHtml(p)}" ${cfg.defaultProfile === p ? 'selected' : ''}>${HubCore.escapeHtml(p)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="hub-grid-2">
+          <div class="hub-stack-sm">
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Perfis de Navegador (${profiles.length})</div>
+            <div class="hub-flex-row">
+              <input id="fav-set-new-prof" type="text" class="field-input" placeholder="Ex: Chrome • Cliente X" />
+              <button type="button" class="btn btn--secondary btn--sm tactile" id="fav-set-add-prof">+ Perfil</button>
+            </div>
+            <div class="tag-chip-list">
+              ${profiles.map((p, i) => `<span class="tag-chip"><span>${HubCore.escapeHtml(p)}</span>${i === 0 ? '' : `<button type="button" class="tag-chip-remove" data-del-fav-prof="${HubCore.escapeHtml(p)}" title="Remover">✕</button>`}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="hub-stack-sm">
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Categorias no Firestore (${categories.length})</div>
+            <div class="hub-flex-row">
+              <input id="fav-set-new-cat" type="text" class="field-input" placeholder="Nova categoria de favoritos..." />
+              <button type="button" class="btn btn--secondary btn--sm tactile" id="fav-set-add-cat">+ Pasta</button>
+            </div>
+            <div class="tag-chip-list">
+              ${categories.map((c) => `<span class="tag-chip"><span>📁 ${HubCore.escapeHtml(c.name)}</span>${c.id === 'ucat_geral' ? '' : `<button type="button" class="tag-chip-remove" data-del-fav-set-cat="${HubCore.escapeHtml(c.id)}" title="Excluir">✕</button>`}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const unsub = HubCore.subscribeUtilityCollection(HubCore.COLLECTIONS.CATEGORIES, (rows) => {
+    if (rows.length > 0) {
+      categories = rows
+        .filter((r) => typeof r.name === 'string' && r.name.trim())
+        .map((r) => ({ id: r.id, name: String(r.name), createdAt: String(r.createdAt || '') }))
+        .sort((a, b) => (a.id === 'ucat_geral' ? -1 : b.id === 'ucat_geral' ? 1 : a.name.localeCompare(b.name, 'pt-BR')));
+      if (document.body.contains(container)) render();
+      else if (typeof unsub === 'function') unsub();
+    }
+  });
+
+  container.onchange = async (e) => {
+    if (e.target.id === 'fav-set-def-cat') {
+      cfg = { ...cfg, defaultCategoryId: e.target.value };
+      await HubCore.saveModuleSettings('favoritos', cfg);
+      HubCore.toast('Categoria padrão salva!', 'success');
+    } else if (e.target.id === 'fav-set-def-prof') {
+      cfg = { ...cfg, defaultProfile: e.target.value };
+      await HubCore.saveModuleSettings('favoritos', cfg);
+      HubCore.toast('Perfil padrão salvo!', 'success');
+    }
+  };
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#fav-set-open-bm')) {
+      HubCore.openBookmarkletGenerator('site');
+      return;
+    }
+    if (e.target.closest('#fav-set-add-prof')) {
+      const val = (document.getElementById('fav-set-new-prof')?.value || '').trim();
+      if (!val) return;
+      const list = [...new Set([...(cfg.browserProfiles || BROWSER_PROFILES), val])];
+      cfg = { ...cfg, browserProfiles: list };
+      await HubCore.saveModuleSettings('favoritos', cfg);
+      HubCore.toast(`Perfil "${val}" adicionado!`, 'success');
+      render();
+      return;
+    }
+    const delProf = e.target.closest('[data-del-fav-prof]')?.getAttribute('data-del-fav-prof');
+    if (delProf) {
+      const list = (cfg.browserProfiles || BROWSER_PROFILES).filter((p) => p !== delProf);
+      cfg = {
+        ...cfg,
+        browserProfiles: list.length ? list : [BROWSER_PROFILES[0]],
+        defaultProfile: cfg.defaultProfile === delProf ? list[0] || BROWSER_PROFILES[0] : cfg.defaultProfile,
+      };
+      await HubCore.saveModuleSettings('favoritos', cfg);
+      render();
+      return;
+    }
+    if (e.target.closest('#fav-set-add-cat')) {
+      const name = (document.getElementById('fav-set-new-cat')?.value || '').trim();
+      if (!name) return;
+      const catId = `ucat_${Date.now()}`;
+      await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.CATEGORIES, catId, {
+        name,
+        createdAt: new Date().toISOString(),
+      });
+      HubCore.toast(`Categoria "${name}" criada!`, 'success');
+      return;
+    }
+    const delCat = e.target.closest('[data-del-fav-set-cat]')?.getAttribute('data-del-fav-set-cat');
+    if (delCat) {
+      await HubCore.deleteUtilityDoc(HubCore.COLLECTIONS.CATEGORIES, delCat);
+      HubCore.toast('Categoria excluída.');
+    }
+  };
+
+  render();
 }

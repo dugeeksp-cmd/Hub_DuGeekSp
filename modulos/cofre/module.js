@@ -46,6 +46,12 @@ function validateVaultName(rawName) {
 }
 
 export async function mount(container, HubCore) {
+  const vaultCfg = HubCore.getModuleSettings('cofre', {
+    defaultVault: DEFAULT_VAULT_NAME,
+    clipboardClearSeconds: 30,
+    defaultScopeFilter: 'all',
+  });
+
   const local = {
     open: false,
     // Chave AES-256 mantida exclusivamente em RAM
@@ -53,7 +59,7 @@ export async function mount(container, HubCore) {
     cryptoKey: null,
     unsubs: [],
     availableVaults: [DEFAULT_VAULT_NAME],
-    vaultChoice: DEFAULT_VAULT_NAME,
+    vaultChoice: vaultCfg.defaultVault || DEFAULT_VAULT_NAME,
     showPassword: false,
     needsCreationConfirm: false,
     authBusy: false,
@@ -63,7 +69,7 @@ export async function mount(container, HubCore) {
     passwordTypes: [],
     categories: [],
     activeTab: 'credenciais', // 'credenciais' | 'tipos' | 'categorias' | 'backup'
-    scopeFilter: 'all', // 'all' | 'pessoal' | 'profissional'
+    scopeFilter: vaultCfg.defaultScopeFilter || 'all', // 'all' | 'pessoal' | 'profissional'
     typeFilter: 'all',
     searchQuery: '',
     revealedIds: new Set(),
@@ -272,7 +278,8 @@ export async function mount(container, HubCore) {
 
   function startClipboardCountdown() {
     if (local.clipboardTimer) clearInterval(local.clipboardTimer);
-    local.clipboardCountdown = 30;
+    const defs = HubCore.getModuleSettings('cofre', { clipboardClearSeconds: 30 });
+    local.clipboardCountdown = Number(defs.clipboardClearSeconds) || 30;
     renderModal();
     local.clipboardTimer = setInterval(async () => {
       local.clipboardCountdown -= 1;
@@ -758,14 +765,106 @@ export async function mount(container, HubCore) {
     }
   });
 
-  HubCore.on('module:open', ({ id }) => {
+  HubCore.on('module:open', ({ id, tab }) => {
     if (id === 'cofre') {
+      if (tab) local.activeTab = tab;
       local.open = true;
       void refreshAvailableVaults();
       renderModal();
     }
   });
 
+  HubCore.on('module:settings-changed', ({ moduleId, settings }) => {
+    if (moduleId !== 'cofre' || !settings) return;
+    if (!local.activeVaultName && settings.defaultVault) {
+      local.vaultChoice = settings.defaultVault;
+    }
+    if (settings.defaultScopeFilter) {
+      local.scopeFilter = settings.defaultScopeFilter;
+    }
+    if (local.open) renderModal();
+  });
+
   // Módulo especial: slot em #hub-modal-mounts permanece limpo até ser aberto
   container.innerHTML = '';
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('cofre', {
+    defaultVault: DEFAULT_VAULT_NAME,
+    clipboardClearSeconds: 30,
+    defaultScopeFilter: 'all',
+  });
+  let vaultIds = [DEFAULT_VAULT_NAME];
+
+  function render() {
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">🔐 Segurança & Cofres AES-256</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Defina o cofre padrão, tempo de limpeza da área de transferência e filtro inicial.</p>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="cofre-set-open-btn">🔓 Abrir Cofre (Tipos & Categorias)</button>
+        </div>
+
+        <div class="hub-grid-3">
+          <div>
+            <label for="cofre-set-vault" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Cofre Padrão ao Abrir</label>
+            <select id="cofre-set-vault" class="field-select font-mono">
+              ${vaultIds.map((v) => `<option value="${HubCore.escapeHtml(v)}" ${cfg.defaultVault === v ? 'selected' : ''}>${HubCore.escapeHtml(v)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="cofre-set-clip" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Limpeza Automática da Senha Copiada</label>
+            <select id="cofre-set-clip" class="field-select">
+              <option value="15" ${Number(cfg.clipboardClearSeconds) === 15 ? 'selected' : ''}>15 segundos</option>
+              <option value="30" ${Number(cfg.clipboardClearSeconds) === 30 ? 'selected' : ''}>30 segundos (Padrão)</option>
+              <option value="60" ${Number(cfg.clipboardClearSeconds) === 60 ? 'selected' : ''}>60 segundos</option>
+              <option value="120" ${Number(cfg.clipboardClearSeconds) === 120 ? 'selected' : ''}>2 minutos</option>
+            </select>
+          </div>
+          <div>
+            <label for="cofre-set-scope" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Filtro Inicial de Credenciais</label>
+            <select id="cofre-set-scope" class="field-select">
+              <option value="all" ${cfg.defaultScopeFilter === 'all' ? 'selected' : ''}>Todos</option>
+              <option value="profissional" ${cfg.defaultScopeFilter === 'profissional' ? 'selected' : ''}>Profissional</option>
+              <option value="pessoal" ${cfg.defaultScopeFilter === 'pessoal' ? 'selected' : ''}>Pessoal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="hub-flex-between">
+          <span style="font-size:11.5px;color:var(--text-muted);">Nota: categorias internas e tipos de senha permanecem criptografados em AES-256 e são gerenciados após desbloquear o cofre.</span>
+          <button type="button" class="btn btn--primary btn--sm tactile" id="cofre-set-save">💾 Salvar Preferências</button>
+        </div>
+      </div>`;
+  }
+
+  try {
+    const snap = await HubCore.getDocs(HubCore.collection(HubCore.db, HubCore.COLLECTIONS.VAULTS));
+    const found = [];
+    snap.forEach((d) => found.push(d.id));
+    if (found.length > 0) {
+      vaultIds = found.includes(DEFAULT_VAULT_NAME) ? found : [DEFAULT_VAULT_NAME, ...found];
+    }
+  } catch {}
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#cofre-set-open-btn')) {
+      HubCore.emit('module:open', { id: 'cofre', tab: 'categorias' });
+      return;
+    }
+    if (e.target.closest('#cofre-set-save')) {
+      cfg = {
+        defaultVault: document.getElementById('cofre-set-vault')?.value || DEFAULT_VAULT_NAME,
+        clipboardClearSeconds: Number(document.getElementById('cofre-set-clip')?.value || 30),
+        defaultScopeFilter: document.getElementById('cofre-set-scope')?.value || 'all',
+      };
+      await HubCore.saveModuleSettings('cofre', cfg);
+      HubCore.toast('Preferências do Cofre salvas!', 'success');
+    }
+  };
+
+  render();
 }

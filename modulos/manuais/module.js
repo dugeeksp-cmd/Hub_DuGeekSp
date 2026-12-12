@@ -227,9 +227,14 @@ const BUILTIN_MANUALS = [
 ];
 
 export async function mount(container, HubCore) {
+  const manDefs = HubCore.getModuleSettings('manuais', {
+    defaultCategory: 'all',
+    defaultExpanded: false,
+  });
+
   const local = {
-    expanded: false, // recolhida por padrão
-    activeCategory: 'all',
+    expanded: Boolean(manDefs.defaultExpanded),
+    activeCategory: manDefs.defaultCategory || 'all',
     searchQuery: '',
     manuals: [...BUILTIN_MANUALS],
     activeManualId: null,
@@ -446,5 +451,55 @@ export async function mount(container, HubCore) {
     renderMain();
   });
 
+  HubCore.on('module:settings-changed', ({ moduleId, settings }) => {
+    if (moduleId !== 'manuais' || !settings) return;
+    if (settings.defaultCategory) local.activeCategory = settings.defaultCategory;
+    if (typeof settings.defaultExpanded === 'boolean') local.expanded = settings.defaultExpanded;
+    renderMain();
+  });
+
   renderMain();
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('manuais', {
+    defaultCategory: 'all',
+    defaultExpanded: false,
+  });
+
+  container.innerHTML = `
+    <div class="hub-stack-md">
+      <div>
+        <h3 class="settings-block-title">📖 Preferências dos Manuais Técnicos</h3>
+        <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Defina o filtro inicial de guias e se a sanfona abre expandida por padrão.</p>
+      </div>
+      <div class="hub-grid-2">
+        <div>
+          <label for="man-set-cat" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Categoria Inicial</label>
+          <select id="man-set-cat" class="field-select">
+            ${CATEGORY_FILTERS.map((cf) => `<option value="${cf.id}" ${cfg.defaultCategory === cf.id ? 'selected' : ''}>${HubCore.escapeHtml(cf.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <label class="hub-flex-row" style="font-size:12.5px;font-weight:600;cursor:pointer;min-height:42px;">
+            <input id="man-set-exp" type="checkbox" ${cfg.defaultExpanded ? 'checked' : ''} />
+            <span>Iniciar Manuais expandidos por padrão</span>
+          </label>
+        </div>
+      </div>
+      <div class="hub-flex-between">
+        <span></span>
+        <button type="button" class="btn btn--primary btn--sm tactile" id="man-set-save">💾 Salvar Preferências</button>
+      </div>
+    </div>`;
+
+  container.onclick = async (e) => {
+    if (!e.target.closest('#man-set-save')) return;
+    cfg = {
+      defaultCategory: document.getElementById('man-set-cat')?.value || 'all',
+      defaultExpanded: Boolean(document.getElementById('man-set-exp')?.checked),
+    };
+    await HubCore.saveModuleSettings('manuais', cfg);
+    HubCore.toast('Preferências dos Manuais salvas!', 'success');
+  };
 }

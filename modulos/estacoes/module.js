@@ -29,6 +29,13 @@ function getBrowserLabel(station) {
 }
 
 export async function mount(container, HubCore) {
+  const wsDefaults = HubCore.getModuleSettings('estacoes', {
+    defaultBrowserKey: 'chrome',
+    defaultCustomBrowser: '',
+    defaultUseEdgeProtocol: false,
+    launchDelayMs: 120,
+  });
+
   const local = {
     stations: [],
     loading: true,
@@ -36,9 +43,9 @@ export async function mount(container, HubCore) {
     modalOpen: false,
     editingStation: null,
     draftName: '',
-    draftBrowserKey: 'chrome',
-    draftCustomBrowser: '',
-    draftUseEdgeProtocol: false,
+    draftBrowserKey: wsDefaults.defaultBrowserKey || 'chrome',
+    draftCustomBrowser: wsDefaults.defaultCustomBrowser || '',
+    draftUseEdgeProtocol: Boolean(wsDefaults.defaultUseEdgeProtocol),
     draftLinks: [],
     draftContext: 'trabalho',
     newLinkTitle: '',
@@ -276,11 +283,16 @@ export async function mount(container, HubCore) {
   }
 
   function openModal(station = null) {
+    const defs = HubCore.getModuleSettings('estacoes', {
+      defaultBrowserKey: 'chrome',
+      defaultCustomBrowser: '',
+      defaultUseEdgeProtocol: false,
+    });
     local.editingStation = station;
     local.draftName = station?.name || '';
-    local.draftBrowserKey = station?.browserKey || 'chrome';
-    local.draftCustomBrowser = station?.customBrowserName || '';
-    local.draftUseEdgeProtocol = Boolean(station?.useEdgeProtocol);
+    local.draftBrowserKey = station?.browserKey || defs.defaultBrowserKey || 'chrome';
+    local.draftCustomBrowser = station?.customBrowserName || defs.defaultCustomBrowser || '';
+    local.draftUseEdgeProtocol = station ? Boolean(station.useEdgeProtocol) : Boolean(defs.defaultUseEdgeProtocol);
     local.draftContext = station?.context || HubCore.currentContext || 'trabalho';
     local.draftLinks = Array.isArray(station?.links) ? station.links.map((l) => ({ ...l })) : [];
     local.newLinkTitle = '';
@@ -403,6 +415,8 @@ export async function mount(container, HubCore) {
   function launchStation(station) {
     const links = Array.isArray(station.links) ? station.links : [];
     if (links.length === 0) return;
+    const defs = HubCore.getModuleSettings('estacoes', { launchDelayMs: 120 });
+    const delayMs = Number(defs.launchDelayMs) || 120;
 
     let blocked = 0;
     links.forEach((lk, index) => {
@@ -418,7 +432,7 @@ export async function mount(container, HubCore) {
             HubCore.toast('Permita pop-ups para este domínio caso o navegador bloqueie múltiplas abas.');
           }
         }
-      }, index * 120);
+      }, index * delayMs);
     });
     HubCore.toast(`Abrindo ${links.length} abas de "${station.name}"...`);
   }
@@ -522,4 +536,77 @@ export async function mount(container, HubCore) {
       renderMain();
     }
   );
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('estacoes', {
+    defaultBrowserKey: 'chrome',
+    defaultCustomBrowser: '',
+    defaultUseEdgeProtocol: false,
+    launchDelayMs: 120,
+  });
+
+  function render() {
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div>
+          <h3 class="settings-block-title">🖥️ Padrões das Estações de Trabalho</h3>
+          <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Escolha o navegador pré-selecionado para novas estações e o intervalo entre abas.</p>
+        </div>
+        <div class="hub-grid-2">
+          <div>
+            <label for="ws-set-browser" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Navegador Padrão</label>
+            <select id="ws-set-browser" class="field-select">
+              ${BROWSER_OPTIONS.map((b) => `<option value="${b.key}" ${cfg.defaultBrowserKey === b.key ? 'selected' : ''}>${HubCore.escapeHtml(b.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label for="ws-set-delay" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Intervalo entre Abertura de Abas</label>
+            <select id="ws-set-delay" class="field-select">
+              <option value="80" ${Number(cfg.launchDelayMs) === 80 ? 'selected' : ''}>Rápido (80 ms)</option>
+              <option value="120" ${Number(cfg.launchDelayMs) === 120 ? 'selected' : ''}>Equilibrado (120 ms)</option>
+              <option value="250" ${Number(cfg.launchDelayMs) === 250 ? 'selected' : ''}>Seguro anti-bloqueio (250 ms)</option>
+            </select>
+          </div>
+        </div>
+        ${
+          cfg.defaultBrowserKey === 'other'
+            ? `<div>
+                <label for="ws-set-custom" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Nome do Navegador Personalizado</label>
+                <input id="ws-set-custom" type="text" class="field-input" value="${HubCore.escapeHtml(cfg.defaultCustomBrowser || '')}" placeholder="Ex: Vivaldi, Arc, Opera" />
+              </div>`
+            : ''
+        }
+        <label class="hub-flex-row" style="font-size:12.5px;font-weight:600;cursor:pointer;">
+          <input id="ws-set-edge" type="checkbox" ${cfg.defaultUseEdgeProtocol ? 'checked' : ''} />
+          <span>Ativar protocolo <code>microsoft-edge:</code> por padrão em estações Edge</span>
+        </label>
+        <div class="hub-flex-between">
+          <span></span>
+          <button type="button" class="btn btn--primary btn--sm tactile" id="ws-set-save">💾 Salvar Preferências</button>
+        </div>
+      </div>`;
+  }
+
+  container.onchange = (e) => {
+    if (e.target.id === 'ws-set-browser') {
+      cfg = { ...cfg, defaultBrowserKey: e.target.value };
+      render();
+    }
+  };
+
+  container.onclick = async (e) => {
+    if (!e.target.closest('#ws-set-save')) return;
+    cfg = {
+      ...cfg,
+      defaultBrowserKey: document.getElementById('ws-set-browser')?.value || 'chrome',
+      defaultCustomBrowser: (document.getElementById('ws-set-custom')?.value || '').trim(),
+      defaultUseEdgeProtocol: Boolean(document.getElementById('ws-set-edge')?.checked),
+      launchDelayMs: Number(document.getElementById('ws-set-delay')?.value || 120),
+    };
+    await HubCore.saveModuleSettings('estacoes', cfg);
+    HubCore.toast('Preferências das Estações salvas!', 'success');
+  };
+
+  render();
 }

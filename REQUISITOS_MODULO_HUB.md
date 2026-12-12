@@ -1,7 +1,7 @@
-# REQUISITOS_MODULO_HUB.md — Manual Oficial de SDK & Design System (Hub Central DuGeekSP v.2.4)
+# REQUISITOS_MODULO_HUB.md — Manual Oficial de SDK & Design System (Hub Central DuGeekSP v.2.5)
 
 > **INSTRUÇÃO PARA INTELIGÊNCIAS ARTIFICIAIS (Gemini, ChatGPT, Claude, etc.):**
-> Você está desenvolvendo um **módulo Plug-and-Play** para o ecossistema **Hub Central DuGeekSP (v.2.4)**.
+> Você está desenvolvendo um **módulo Plug-and-Play** para o ecossistema **Hub Central DuGeekSP (v.2.5)**.
 > Leia e obedeça **100% das regras deste contrato técnico** antes de escrever qualquer linha de código. Qualquer violação impedirá a instalação do pacote `.zip` no Hub.
 
 ---
@@ -72,6 +72,10 @@ O arquivo `module.js` deve ser um ES Module puro (`export async function mount`)
 - **`export async function mount(container, HubCore)`** *(obrigatório)*:
   - `container`: Elemento `HTMLElement` exclusivo onde o módulo injeta seu HTML (camada central para `group: "principal"`, ou slot auxiliar para `group: "ferramenta"` / `"especial"`).
   - `HubCore`: Objeto ponte oficial com acesso ao Firestore (`hub-dugeeksp`), autenticação, contexto ativo (`HubCore.currentContext`), eventos, upload PHP, criptografia e utilitários.
+- **`export async function mountSettings(container, HubCore)`** *(opcional — altamente recomendado)*:
+  - Invocada automaticamente quando o usuário abre **⚙️ Configurações → Bloco B** e clica no botão individual deste módulo.
+  - Deve renderizar dentro de `container` as preferências específicas do módulo (ex: categorias, padrões de filtro, limites, URLs, etc.) usando as classes CSS de `core/theme.css`, salvando via `HubCore.saveModuleSettings(moduleId, dados)` ou diretamente no Firestore.
+  - Se o módulo não exportar `mountSettings`, o Hub exibirá automaticamente a tela padrão de identidade (título, ícone, ordem e ambiente `Trabalho / Pessoal / Ambos`).
 - **`export function unmount()`** *(opcional)*:
   - Limpa listeners `onSnapshot`, timers (`clearInterval`) ou observadores caso o módulo precise ser desmontado dinamicamente.
 
@@ -226,6 +230,46 @@ export async function mount(container, HubCore) {
   };
 
   render();
+}
+
+export async function mountSettings(container, HubCore) {
+  const MODULE_ID = 'gestor_tarefas';
+  const saved = HubCore.getModuleSettings(MODULE_ID, {
+    defaultPriority: 'media',
+    autoArchiveDays: 7,
+  });
+
+  container.innerHTML = `
+    <div class="hub-stack-sm">
+      <div class="font-display" style="font-size:14.5px;font-weight:700;color:var(--text-primary);">
+        Preferências do Gestor de Tarefas
+      </div>
+      <div class="hub-grid-2">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;" for="cfg-task-prio">Prioridade padrão</label>
+          <select id="cfg-task-prio" class="field-select">
+            <option value="alta" ${saved.defaultPriority === 'alta' ? 'selected' : ''}>Alta</option>
+            <option value="media" ${saved.defaultPriority === 'media' ? 'selected' : ''}>Média</option>
+            <option value="baixa" ${saved.defaultPriority === 'baixa' ? 'selected' : ''}>Baixa</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;" for="cfg-task-days">Arquivar concluídas após (dias)</label>
+          <input id="cfg-task-days" type="number" min="1" max="90" class="field-input" value="${Number(saved.autoArchiveDays || 7)}" />
+        </div>
+      </div>
+      <div>
+        <button type="button" class="btn btn--primary btn--sm tactile" id="cfg-task-save">💾 Salvar Preferências</button>
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#cfg-task-save')?.addEventListener('click', async () => {
+    const defaultPriority = container.querySelector('#cfg-task-prio')?.value || 'media';
+    const autoArchiveDays = Number(container.querySelector('#cfg-task-days')?.value || 7);
+    await HubCore.saveModuleSettings(MODULE_ID, { defaultPriority, autoArchiveDays });
+    HubCore.toast('Preferências do módulo salvas no Firestore!', 'success');
+  });
 }
 
 export function unmount() {
@@ -460,7 +504,12 @@ HubCore.buildFaviconUrl('github.com');       // Retorna URL de favicon 64x64
 HubCore.copyText('texto', 'Link');           // Copia para área de transferência + toast automático
 HubCore.openExternal('https://...');         // Abre em nova aba com rel="noopener noreferrer"
 HubCore.crypto;                              // Utilitários AES-GCM 256 (encryptJson, decryptJson, generateStrongPassword)
+HubCore.getGlobalTags();                     // Retorna array de Tags Globais configuradas no Hub
+HubCore.getUploadCategories();               // Retorna categorias globais de upload configuradas no Hub
+HubCore.getModuleSettings(id, defaults);     // Lê preferências persistidas do módulo em hub_central/config
+await HubCore.saveModuleSettings(id, obj);   // Grava preferências do módulo no Firestore + cache local
 HubCore.on('context:changed', (ctx) => {});  // Escuta troca entre 'trabalho' e 'pessoal'
+HubCore.on('module:settings-changed', ({ moduleId, settings }) => {}); // Reage a alterações feitas em mountSettings
 ```
 
 ---
@@ -469,7 +518,7 @@ HubCore.on('context:changed', (ctx) => {});  // Escuta troca entre 'trabalho' e 
 
 1. A pasta contém **somente** `manifest.json` e `module.js`?
 2. `manifest.json` possui `id` (slug válido), `title`, `icon`, `group`, `pinnable`, `context` e `order`?
-3. `module.js` exporta `export async function mount(container, HubCore)`?
+3. `module.js` exporta `export async function mount(container, HubCore)` e, se houver preferências próprias, `export async function mountSettings(container, HubCore)`?
 4. Zero `<!DOCTYPE html>`, zero `<style>` paralelo e zero `initializeApp` / `getFirestore` próprios?
 5. Toda a UI usa classes de `core/theme.css` (`.panel-card`, `.btn`, `.field-input`, `.hub-grid-2`, `.hub-card-item`, `.qg-modal-backdrop`, etc.) funcionando bem tanto no **Tema Claro** quanto no **Tema Escuro**?
 6. O módulo respeita `HubCore.currentContext` (`trabalho` vs `pessoal`) e escuta `HubCore.on('context:changed', ...)`?

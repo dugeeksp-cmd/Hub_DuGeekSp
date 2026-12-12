@@ -55,7 +55,7 @@ export const COLLECTIONS = {
   FILES: 'utilitarios_arquivos',
 };
 
-export const APP_VERSION = '2.4';
+export const APP_VERSION = '2.5';
 export const HUB_VERSION = `v.${APP_VERSION}`;
 
 const SESSION_KEY = 'dugeeksp_hub_session_v1';
@@ -84,6 +84,143 @@ export function matchesContext(itemContext, targetCtx = currentHubContext) {
   const resolved = raw === 'pessoal' || raw === 'ambos' || raw === 'trabalho' ? raw : 'trabalho';
   if (resolved === 'ambos') return true;
   return resolved === targetCtx;
+}
+
+// ============================================================================
+// CONFIGURAÇÃO GLOBAL DO HUB (Tags, Pastas de Upload e Settings por Módulo)
+// ============================================================================
+const GLOBAL_CFG_CACHE_KEY = 'dugeeksp_hub_global_cfg_v1';
+export const DEFAULT_GLOBAL_TAGS = [
+  'Frontend',
+  'Backend',
+  'Firebase',
+  'PHP',
+  'Design',
+  'IA',
+  'Clientes',
+  'Pessoal',
+  'Urgente',
+];
+export const DEFAULT_UPLOAD_CATEGORIES = [
+  'geral',
+  'documentos',
+  'prints',
+  'projetos',
+  'backups',
+];
+
+let globalHubConfig = {
+  globalTags: [...DEFAULT_GLOBAL_TAGS],
+  uploadCategories: [...DEFAULT_UPLOAD_CATEGORIES],
+  moduleSettings: {},
+};
+
+try {
+  const rawCfg = typeof localStorage !== 'undefined' ? localStorage.getItem(GLOBAL_CFG_CACHE_KEY) : null;
+  if (rawCfg) {
+    const parsedCfg = JSON.parse(rawCfg);
+    if (Array.isArray(parsedCfg?.globalTags) && parsedCfg.globalTags.length > 0) {
+      globalHubConfig.globalTags = parsedCfg.globalTags;
+    }
+    if (Array.isArray(parsedCfg?.uploadCategories) && parsedCfg.uploadCategories.length > 0) {
+      globalHubConfig.uploadCategories = parsedCfg.uploadCategories;
+    }
+    if (parsedCfg?.moduleSettings && typeof parsedCfg.moduleSettings === 'object') {
+      globalHubConfig.moduleSettings = parsedCfg.moduleSettings;
+    }
+  }
+} catch {
+  // ignore storage errors
+}
+
+function saveGlobalCfgLocal() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GLOBAL_CFG_CACHE_KEY, JSON.stringify(globalHubConfig));
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function getGlobalTags() {
+  return [...globalHubConfig.globalTags];
+}
+
+export function getUploadCategories() {
+  return [...globalHubConfig.uploadCategories];
+}
+
+export function getModuleSettings(moduleId, defaults = {}) {
+  const saved = globalHubConfig.moduleSettings?.[moduleId];
+  return saved && typeof saved === 'object' ? { ...defaults, ...saved } : { ...defaults };
+}
+
+export function hydrateGlobalHubConfig(remoteData) {
+  if (!remoteData || typeof remoteData !== 'object') return;
+  if (Array.isArray(remoteData.globalTags) && remoteData.globalTags.length > 0) {
+    globalHubConfig.globalTags = remoteData.globalTags;
+  }
+  if (Array.isArray(remoteData.uploadCategories) && remoteData.uploadCategories.length > 0) {
+    globalHubConfig.uploadCategories = remoteData.uploadCategories;
+  }
+  if (remoteData.moduleSettings && typeof remoteData.moduleSettings === 'object') {
+    globalHubConfig.moduleSettings = {
+      ...globalHubConfig.moduleSettings,
+      ...remoteData.moduleSettings,
+    };
+  }
+  saveGlobalCfgLocal();
+  emit('config:updated', { ...globalHubConfig });
+}
+
+export async function saveGlobalHubConfig(partial) {
+  if (Array.isArray(partial?.globalTags)) {
+    globalHubConfig.globalTags = partial.globalTags;
+  }
+  if (Array.isArray(partial?.uploadCategories)) {
+    globalHubConfig.uploadCategories = partial.uploadCategories;
+  }
+  if (partial?.moduleSettings && typeof partial.moduleSettings === 'object') {
+    globalHubConfig.moduleSettings = {
+      ...globalHubConfig.moduleSettings,
+      ...partial.moduleSettings,
+    };
+  }
+  saveGlobalCfgLocal();
+  emit('config:updated', { ...globalHubConfig });
+  try {
+    await setDoc(
+      doc(db, COLLECTIONS.HUB, 'config'),
+      stripUndefinedDeep({
+        globalTags: globalHubConfig.globalTags,
+        uploadCategories: globalHubConfig.uploadCategories,
+        moduleSettings: globalHubConfig.moduleSettings,
+        updatedAt: serverTimestamp(),
+      }),
+      { merge: true }
+    );
+  } catch {
+    // mantém cache local mesmo offline
+  }
+}
+
+export async function saveModuleSettings(moduleId, settingsObj) {
+  if (!moduleId || typeof settingsObj !== 'object') return;
+  const nextMap = {
+    ...globalHubConfig.moduleSettings,
+    [moduleId]: { ...(globalHubConfig.moduleSettings?.[moduleId] || {}), ...settingsObj },
+  };
+  await saveGlobalHubConfig({ moduleSettings: nextMap });
+  emit('module:settings-changed', { moduleId, settings: nextMap[moduleId] });
+}
+
+export function openBookmarkletGenerator(presetType = 'site') {
+  emit('hub:open-bookmarklet-generator', { presetType });
+}
+
+export function openModuleSettings(moduleId = null) {
+  emit('hub:open-settings', { moduleId });
 }
 
 // ============================================================================
@@ -1119,6 +1256,15 @@ export const HubCore = {
   syncAppVersionWithFirestore,
   forceCacheBustAndReload,
   initRealtimeVersionControl,
+  // Configuração global & por módulo
+  getGlobalTags,
+  getUploadCategories,
+  getModuleSettings,
+  hydrateGlobalHubConfig,
+  saveGlobalHubConfig,
+  saveModuleSettings,
+  openBookmarkletGenerator,
+  openModuleSettings,
   // Utilitários & UI
   escapeHtml,
   sanitizeUrl,

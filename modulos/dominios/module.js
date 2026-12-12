@@ -608,3 +608,77 @@ export async function mount(container, HubCore) {
     });
   } catch {}
 }
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('dominios', {
+    ftpEndpointUrl: '',
+    scannerPath: '../domains',
+    scannerToken: '',
+  });
+
+  try {
+    const snap = await HubCore.getDoc(HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'domains'));
+    if (snap.exists() && snap.data()?.ftpEndpointUrl) {
+      cfg.ftpEndpointUrl = snap.data().ftpEndpointUrl;
+    }
+  } catch {}
+
+  function render() {
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">🌐 Scanner PHP 8+ & FTP ValueHost</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Configure o endpoint remoto do script <code>hub-scanner.php</code> e o diretório DirectAdmin.</p>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="dom-set-copy-php">📋 Copiar Script PHP 8+</button>
+        </div>
+
+        <div class="hub-grid-3">
+          <div>
+            <label for="dom-set-endpoint" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">URL do hub-scanner.php</label>
+            <input id="dom-set-endpoint" type="url" class="field-input" placeholder="https://seudominio.com.br/hub-scanner.php" value="${HubCore.escapeHtml(cfg.ftpEndpointUrl || '')}" />
+          </div>
+          <div>
+            <label for="dom-set-path" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Caminho /domains/ no Servidor</label>
+            <input id="dom-set-path" type="text" class="field-input font-mono" value="${HubCore.escapeHtml(cfg.scannerPath || '../domains')}" />
+          </div>
+          <div>
+            <label for="dom-set-token" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Token Opcional (X-Hub-Token)</label>
+            <input id="dom-set-token" type="text" class="field-input" value="${HubCore.escapeHtml(cfg.scannerToken || '')}" placeholder="Opcional" />
+          </div>
+        </div>
+
+        <div class="hub-flex-between">
+          <span></span>
+          <button type="button" class="btn btn--primary btn--sm tactile" id="dom-set-save">💾 Salvar Scanner FTP</button>
+        </div>
+      </div>`;
+  }
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#dom-set-copy-php')) {
+      const pathVal = document.getElementById('dom-set-path')?.value || cfg.scannerPath || '../domains';
+      await HubCore.copyText(generateDirectAdminScannerPhp(pathVal), 'Script PHP 8+');
+      return;
+    }
+    if (e.target.closest('#dom-set-save')) {
+      cfg = {
+        ftpEndpointUrl: (document.getElementById('dom-set-endpoint')?.value || '').trim(),
+        scannerPath: (document.getElementById('dom-set-path')?.value || '../domains').trim(),
+        scannerToken: (document.getElementById('dom-set-token')?.value || '').trim(),
+      };
+      await HubCore.saveModuleSettings('dominios', cfg);
+      try {
+        await HubCore.setDoc(
+          HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'domains'),
+          { ftpEndpointUrl: cfg.ftpEndpointUrl, updatedAt: HubCore.serverTimestamp() },
+          { merge: true }
+        );
+      } catch {}
+      HubCore.toast('Configurações do Scanner FTP salvas!', 'success');
+    }
+  };
+
+  render();
+}

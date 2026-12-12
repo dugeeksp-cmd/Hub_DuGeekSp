@@ -1,4 +1,4 @@
-import { APP_VERSION, HubCore } from './firebase-service.js?v=2.4';
+import { APP_VERSION, HubCore } from './firebase-service.js?v=2.5';
 
 const ASSET_VERSION = APP_VERSION;
 const THEME_STORAGE_KEY = 'dugeeksp_hub_theme';
@@ -6,6 +6,7 @@ const SIDEBAR_STORAGE_KEY = 'dugeeksp_sidebar_collapsed';
 const PINS_STORAGE_KEY = 'dugeeksp_pinned_modules';
 const ORDER_STORAGE_KEY = 'dugeeksp_layer_order';
 const MODULE_CONTEXTS_STORAGE_KEY = 'dugeeksp_module_contexts';
+const MODULE_META_STORAGE_KEY = 'dugeeksp_module_meta_v1';
 const DEFAULT_PRINCIPAL_ORDER = ['estacoes', 'favoritos', 'projetos', 'manuais', 'dominios'];
 
 // ============================================================================
@@ -35,6 +36,43 @@ const ICON_MAP = {
   panelClose: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`,
 };
 
+const ICON_CHOICES = [
+  { key: 'star', label: 'Estrela (Favoritos)' },
+  { key: 'monitor', label: 'Monitor (Estações)' },
+  { key: 'layers', label: 'Camadas (Projetos)' },
+  { key: 'terminal', label: 'Terminal (Manuais)' },
+  { key: 'globe', label: 'Globo (Domínios)' },
+  { key: 'key', label: 'Chave (Cofre)' },
+  { key: 'file', label: 'Documento (Notas)' },
+  { key: 'upload', label: 'Upload (Arquivos)' },
+  { key: 'bot', label: 'Agente / IA' },
+  { key: 'search', label: 'Lupa / Busca' },
+];
+
+const BOOKMARKLET_PRESETS = {
+  site: {
+    id: 'site',
+    icon: '🔗',
+    title: 'Salvar Página Atual nos Favoritos do Hub',
+    desc: 'Captura URL + título da aba aberta e envia direto para Meus Favoritos.',
+    defaultLabel: '⭐ Salvar no Hub',
+  },
+  note: {
+    id: 'note',
+    icon: '📝',
+    title: 'Salvar Trecho Selecionado como Nota Rápida',
+    desc: 'Captura o texto grifado com o mouse + link da página e grava nas Notas.',
+    defaultLabel: '📝 Nota p/ Hub',
+  },
+  capture: {
+    id: 'capture',
+    icon: '📸',
+    title: 'Capturar Print / Dados Visuais da Página',
+    desc: 'Extrai metadados visuais, og:image, viewport e habilita print PNG para Arquivos.',
+    defaultLabel: '📸 Capturar p/ Hub',
+  },
+};
+
 // ============================================================================
 // ESTADO GLOBAL DO LOADER
 // ============================================================================
@@ -42,6 +80,7 @@ const state = {
   manifests: [],
   mountedModules: new Map(),
   moduleContextOverrides: {},
+  moduleMetaOverrides: {},
   pinnedIds: new Set(DEFAULT_PRINCIPAL_ORDER),
   layerOrder: [...DEFAULT_PRINCIPAL_ORDER],
   focusedPrincipalId: null,
@@ -52,11 +91,23 @@ const state = {
   sidebarCollapsed: false,
   mobileDrawerOpen: false,
   theme: 'light',
+  // Central de Configurações Modular (Área Central)
   settingsOpen: false,
+  settingsView: 'home', // 'home' | 'bookmarklet' | 'module'
+  settingsModuleId: null,
   zipFile: null,
   zipContext: 'ambos',
   zipInstalling: false,
-  zipFeedback: null, // { type: 'ok' | 'err' | 'warn', message: string }
+  zipFeedback: null,
+  newGlobalTag: '',
+  newUploadCat: '',
+  // Gerador Visual de Bookmarklets (3 Passos)
+  bmType: 'site',
+  bmLabel: BOOKMARKLET_PRESETS.site.defaultLabel,
+  bmDefaultContext: 'trabalho',
+  // Receptor Automático de Bookmarklet
+  quickActionModal: null,
+  quickCapturingScreen: false,
   reloadNonce: 0,
   syncStatus: {
     state: 'syncing',
@@ -81,6 +132,18 @@ function getEffectiveModuleContext(manifest) {
   const override = state.moduleContextOverrides[manifest.id];
   if (override) return normalizeModuleScope(override);
   return normalizeModuleScope(manifest.context || 'ambos');
+}
+
+function getEffectiveManifest(manifest) {
+  if (!manifest) return null;
+  const meta = state.moduleMetaOverrides[manifest.id];
+  if (!meta || typeof meta !== 'object') return manifest;
+  return {
+    ...manifest,
+    title: meta.title && String(meta.title).trim() ? String(meta.title).trim() : manifest.title,
+    icon: meta.icon && ICON_MAP[meta.icon] ? meta.icon : manifest.icon,
+    order: typeof meta.order === 'number' && Number.isFinite(meta.order) ? meta.order : manifest.order,
+  };
 }
 
 function isModuleVisibleInActiveContext(manifest) {
@@ -114,6 +177,14 @@ function loadInitialPreferences() {
       const obj = JSON.parse(savedModCtx);
       if (obj && typeof obj === 'object') {
         state.moduleContextOverrides = obj;
+      }
+    }
+
+    const savedModMeta = localStorage.getItem(MODULE_META_STORAGE_KEY);
+    if (savedModMeta) {
+      const obj = JSON.parse(savedModMeta);
+      if (obj && typeof obj === 'object') {
+        state.moduleMetaOverrides = obj;
       }
     }
   } catch {
@@ -177,6 +248,7 @@ function saveLocalPinsAndOrder() {
     localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify([...state.pinnedIds]));
     localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(state.layerOrder));
     localStorage.setItem(MODULE_CONTEXTS_STORAGE_KEY, JSON.stringify(state.moduleContextOverrides));
+    localStorage.setItem(MODULE_META_STORAGE_KEY, JSON.stringify(state.moduleMetaOverrides));
   } catch {
     // ignore
   }
@@ -187,13 +259,14 @@ async function persistOrderToFirestore() {
   try {
     await HubCore.setDoc(
       HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'config'),
-      {
+      HubCore.stripUndefinedDeep({
         layerOrder: state.layerOrder,
         pinnedModules: [...state.pinnedIds],
         moduleContexts: state.moduleContextOverrides,
+        moduleMetaOverrides: state.moduleMetaOverrides,
         lastSyncAt: new Date().toLocaleString('pt-BR'),
         updatedAt: HubCore.serverTimestamp(),
-      },
+      }),
       { merge: true }
     );
   } catch {
@@ -206,6 +279,8 @@ async function loadRemoteOrderFromFirestore() {
     const snap = await HubCore.getDoc(HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'config'));
     if (!snap.exists()) return;
     const data = snap.data() || {};
+    HubCore.hydrateGlobalHubConfig(data);
+
     const principalIds = state.manifests
       .filter((m) => m.group === 'principal')
       .map((m) => m.id);
@@ -227,6 +302,12 @@ async function loadRemoteOrderFromFirestore() {
       state.moduleContextOverrides = {
         ...state.moduleContextOverrides,
         ...data.moduleContexts,
+      };
+    }
+    if (data.moduleMetaOverrides && typeof data.moduleMetaOverrides === 'object') {
+      state.moduleMetaOverrides = {
+        ...state.moduleMetaOverrides,
+        ...data.moduleMetaOverrides,
       };
     }
     saveLocalPinsAndOrder();
@@ -320,7 +401,8 @@ async function runConnectionCheck() {
 // RENDERIZAÇÃO DA SIDEBAR DINÂMICA (COM FILTRO DE AMBIENTE TRABALHO/PESSOAL)
 // ============================================================================
 function renderSidebarNavMarkup(isMobile = false) {
-  const visibleManifests = state.manifests.filter(isModuleVisibleInActiveContext);
+  const effectiveList = state.manifests.map(getEffectiveManifest);
+  const visibleManifests = effectiveList.filter(isModuleVisibleInActiveContext);
   const visibleIds = new Set(visibleManifests.map((m) => m.id));
 
   const principal = visibleManifests
@@ -335,7 +417,7 @@ function renderSidebarNavMarkup(isMobile = false) {
 
   const renderPrincipalBtn = (m) => {
     const pinned = state.pinnedIds.has(m.id);
-    const active = pinned || state.focusedPrincipalId === m.id;
+    const active = !state.settingsOpen && (pinned || state.focusedPrincipalId === m.id);
     const iconSvg = ICON_MAP[m.icon] || ICON_MAP.layers;
 
     if (m.id === 'favoritos') {
@@ -442,11 +524,11 @@ function renderSidebarNavMarkup(isMobile = false) {
       </div>
 
       <div class="sidebar-footer">
-        <button type="button" class="sidebar-btn tactile ${state.reorderMode ? 'is-active' : ''}" data-action="toggle-reorder" title="${state.reorderMode ? 'Salvar nova ordem das camadas' : 'Reordenar camadas da área central'}">
-          <span class="sidebar-btn-main">${state.reorderMode ? ICON_MAP.check : ICON_MAP.reorder}<span class="sidebar-btn-label">${state.reorderMode ? 'Salvar Ordem' : 'Reordenar Camadas'}</span></span>
-        </button>
-        <button type="button" class="sidebar-btn tactile ${state.settingsOpen ? 'is-active' : ''}" data-action="open-settings" title="Configurações & Instalar Módulos (.zip)">
+        <button type="button" class="sidebar-btn tactile ${state.settingsOpen ? 'is-active' : ''}" data-action="open-settings" title="Central de Configurações & Bookmarklets">
           <span class="sidebar-btn-main">${ICON_MAP.settings}<span class="sidebar-btn-label">Configurações</span></span>
+        </button>
+        <button type="button" class="sidebar-btn sidebar-btn--discreet tactile ${state.reorderMode ? 'is-active' : ''}" data-action="toggle-reorder" title="${state.reorderMode ? 'Salvar nova ordem das camadas' : 'Reordenar camadas da área central'}">
+          <span class="sidebar-btn-main">${state.reorderMode ? ICON_MAP.check : ICON_MAP.reorder}<span class="sidebar-btn-label">${state.reorderMode ? 'Salvar Ordem' : 'Reordenar Camadas'}</span></span>
         </button>
       </div>
     </nav>`;
@@ -479,7 +561,110 @@ function renderSidebars() {
 }
 
 // ============================================================================
-// MODAL DE CONFIGURAÇÕES & INSTALADOR DE MÓDULOS (.ZIP)
+// GERADOR VISUAL DE BOOKMARKLETS (3 PASSOS)
+// ============================================================================
+function buildBookmarkletHref(type = state.bmType, defaultCtx = state.bmDefaultContext) {
+  const base = `${window.location.origin}${window.location.pathname}`;
+  const ctx = defaultCtx === 'pessoal' ? 'pessoal' : 'trabalho';
+  if (type === 'note') {
+    return `javascript:(function(){var s=(window.getSelection?window.getSelection().toString():'').trim();if(!s){s=prompt('Nenhum texto selecionado. Digite ou cole a nota rápida para enviar ao Hub DuGeekSP:','')||'';}if(!s)return;window.open('${base}?quick_note='+encodeURIComponent(s.slice(0,1800))+'&quick_note_title='+encodeURIComponent(document.title)+'&quick_note_url='+encodeURIComponent(location.href)+'&quick_ctx=${ctx}','_blank');})();`;
+  }
+  if (type === 'capture') {
+    return `javascript:(function(){var m=document.querySelector('meta[name="description"]');var og=document.querySelector('meta[property="og:image"]');var d={title:document.title,url:location.href,description:m?m.content.slice(0,260):'',ogImage:og?og.content:'',viewport:window.innerWidth+'x'+window.innerHeight,imagesCount:document.images?document.images.length:0,capturedAt:new Date().toISOString()};window.open('${base}?quick_capture='+encodeURIComponent(JSON.stringify(d))+'&quick_ctx=${ctx}','_blank');})();`;
+  }
+  return `javascript:(function(){window.open('${base}?quick_save_url='+encodeURIComponent(location.href)+'&quick_save_title='+encodeURIComponent(document.title)+'&quick_ctx=${ctx}','_blank');})();`;
+}
+
+function getBookmarkletPanelHtml() {
+  const href = buildBookmarkletHref(state.bmType, state.bmDefaultContext);
+  const label = (state.bmLabel || '').trim() || BOOKMARKLET_PRESETS[state.bmType].defaultLabel;
+
+  return `
+    <div class="settings-stage-card">
+      <div class="hub-flex-between" style="border-bottom:1px solid var(--border-hairline);padding-bottom:14px;">
+        <div>
+          <h2 class="panel-card__title">🔖 Gerador de Botões para Barra de Favoritos</h2>
+          <p class="panel-card__subtitle">Crie botões inteligentes em 3 passos para capturar sites, notas ou prints direto para o Hub DuGeekSP.</p>
+        </div>
+        <div class="hub-flex-row" style="gap:8px;">
+          <button type="button" class="btn btn--secondary btn--sm tactile" data-settings-view="home">← Voltar às Configurações</button>
+          <button type="button" class="btn btn--primary btn--sm tactile" data-action="close-settings-center">← Voltar ao Hub</button>
+        </div>
+      </div>
+
+      <!-- Passo 1 -->
+      <div class="bm-step-card">
+        <div class="hub-flex-row">
+          <span class="status-badge status-badge--active">Passo 1</span>
+          <strong class="font-display" style="font-size:15px;">Escolha o Tipo de Botão</strong>
+        </div>
+        <div class="bm-type-grid">
+          ${Object.values(BOOKMARKLET_PRESETS)
+            .map(
+              (preset) => `
+            <button type="button" class="bm-type-card tactile ${state.bmType === preset.id ? 'is-selected' : ''}" data-bm-type="${preset.id}">
+              <div style="font-size:20px;">${preset.icon}</div>
+              <div class="font-display" style="font-size:13.5px;font-weight:800;">${HubCore.escapeHtml(preset.title)}</div>
+              <div style="font-size:12px;color:var(--text-muted);line-height:1.4;">${HubCore.escapeHtml(preset.desc)}</div>
+            </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <!-- Passo 2 -->
+      <div class="bm-step-card">
+        <div class="hub-flex-row">
+          <span class="status-badge status-badge--active">Passo 2</span>
+          <strong class="font-display" style="font-size:15px;">Defina o Nome do Botão e o Ambiente Padrão</strong>
+        </div>
+        <div class="hub-grid-2">
+          <div>
+            <label for="bm-label-input" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:var(--text-secondary);">Nome exibido na Barra de Favoritos</label>
+            <input id="bm-label-input" type="text" class="field-input" value="${HubCore.escapeHtml(label)}" placeholder="Ex: ⭐ Salvar no Hub" />
+          </div>
+          <div>
+            <label for="bm-ctx-select" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:var(--text-secondary);">Destino Padrão ao Capturar</label>
+            <select id="bm-ctx-select" class="field-select">
+              <option value="trabalho" ${state.bmDefaultContext === 'trabalho' ? 'selected' : ''}>💼 Trabalho</option>
+              <option value="pessoal" ${state.bmDefaultContext === 'pessoal' ? 'selected' : ''}>👤 Pessoal</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Passo 3 -->
+      <div class="bm-step-card">
+        <div class="hub-flex-row">
+          <span class="status-badge status-badge--master">Passo 3</span>
+          <strong class="font-display" style="font-size:15px;">Arraste para a Barra de Favoritos do Navegador</strong>
+        </div>
+        <div class="bm-drag-zone">
+          <p style="margin:0;font-size:13.5px;font-weight:700;color:var(--text-primary);">
+            Arraste este botão azul direto para a Barra de Favoritos do seu navegador
+          </p>
+          <a href="${href}" class="bm-drag-pill" id="bm-draggable-link" draggable="true" title="Arraste este botão para sua Barra de Favoritos">
+            <span>🔖</span>
+            <span>${HubCore.escapeHtml(label)}</span>
+          </a>
+          <div style="font-size:11.5px;color:var(--text-muted);">
+            Atalho do navegador para exibir a barra de favoritos: <kbd>Ctrl+Shift+B</kbd> (Windows/Linux) ou <kbd>Cmd+Shift+B</kbd> (Mac).
+          </div>
+          <div class="hub-flex-row" style="gap:8px;margin-top:4px;">
+            <button type="button" class="btn btn--secondary btn--sm tactile" id="bm-copy-href-btn">📋 Copiar Código do Favorito</button>
+          </div>
+        </div>
+
+        <details style="margin-top:4px;">
+          <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--text-muted);">Visualizar código gerado (javascript:)</summary>
+          <pre class="hub-code-box" style="margin-top:8px;font-size:11px;">${HubCore.escapeHtml(href)}</pre>
+        </details>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// CENTRAL DE CONFIGURAÇÕES MODULAR (NO CENTRO DO HUB)
 // ============================================================================
 function getModalHost() {
   return document.getElementById('hub-modal-mounts') || document.body;
@@ -492,19 +677,144 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function renderSettingsModal() {
-  let slot = document.getElementById('settings-modal-slot');
-  if (!slot) {
-    slot = document.createElement('div');
-    slot.id = 'settings-modal-slot';
-    getModalHost().appendChild(slot);
-  }
+function openSettingsCenter(view = 'home', moduleId = null) {
+  state.settingsOpen = true;
+  state.settingsView = view;
+  state.settingsModuleId = moduleId;
+  state.zipFeedback = null;
+  renderSidebars();
+  applyStageVisibilityAndOrder();
+}
 
+function closeSettingsCenter() {
+  state.settingsOpen = false;
+  state.settingsView = 'home';
+  state.settingsModuleId = null;
+  renderSidebars();
+  applyStageVisibilityAndOrder();
+}
+
+async function renderSettingsCenter() {
+  const stage = document.getElementById('hub-main-stage');
+  if (!stage) return;
+
+  let panel = document.getElementById('hub-settings-stage');
   if (!state.settingsOpen) {
-    slot.innerHTML = '';
+    if (panel) panel.remove();
     return;
   }
 
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'hub-settings-stage';
+    panel.className = 'panel-card';
+    panel.setAttribute('aria-label', 'Central de Configurações Modular');
+    stage.prepend(panel);
+  }
+
+  if (state.settingsView === 'bookmarklet') {
+    panel.innerHTML = getBookmarkletPanelHtml();
+    return;
+  }
+
+  if (state.settingsView === 'module' && state.settingsModuleId) {
+    const rawManifest = state.manifests.find((m) => m.id === state.settingsModuleId);
+    if (!rawManifest) {
+      state.settingsView = 'home';
+      await renderSettingsCenter();
+      return;
+    }
+    const effManifest = getEffectiveManifest(rawManifest);
+    const effCtx = getEffectiveModuleContext(rawManifest);
+    const iconSvg = ICON_MAP[effManifest.icon] || ICON_MAP.layers;
+    const mod = state.mountedModules.get(rawManifest.id);
+    const hasCustomSettings = typeof mod?.mountSettings === 'function';
+
+    panel.innerHTML = `
+      <div class="settings-stage-card">
+        <div class="hub-flex-between" style="border-bottom:1px solid var(--border-hairline);padding-bottom:14px;">
+          <div class="hub-flex-row">
+            <span class="hub-icon-box">${iconSvg}</span>
+            <div>
+              <h2 class="panel-card__title">Configurações · ${HubCore.escapeHtml(effManifest.title)}</h2>
+              <p class="panel-card__subtitle">Módulo <code>${HubCore.escapeHtml(rawManifest.id)}</code> · ${hasCustomSettings ? 'Painel específico ativo (mountSettings)' : 'Configuração padrão de identidade e ambiente'}</p>
+            </div>
+          </div>
+          <div class="hub-flex-row" style="gap:8px;">
+            <button type="button" class="btn btn--secondary btn--sm tactile" data-settings-view="home">← Voltar às Configurações</button>
+            <button type="button" class="btn btn--primary btn--sm tactile" data-action="close-settings-center">← Voltar ao Hub</button>
+          </div>
+        </div>
+
+        <!-- Identidade, Ordem & Escopo Padrão -->
+        <div class="settings-block">
+          <div class="hub-flex-between">
+            <h3 class="settings-block-title">🎛️ Identidade, Ordem & Ambiente do Módulo</h3>
+            <span class="status-badge status-badge--inactive">${HubCore.escapeHtml(rawManifest.group || 'principal')}</span>
+          </div>
+          <div class="hub-grid-2">
+            <div>
+              <label for="mod-cfg-title" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Nome no Menu e Painéis</label>
+              <input id="mod-cfg-title" type="text" class="field-input" value="${HubCore.escapeHtml(effManifest.title)}" />
+            </div>
+            <div>
+              <label for="mod-cfg-icon" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Ícone SVG na Sidebar</label>
+              <select id="mod-cfg-icon" class="field-select">
+                ${ICON_CHOICES.map(
+                  (ic) => `<option value="${ic.key}" ${effManifest.icon === ic.key ? 'selected' : ''}>${HubCore.escapeHtml(ic.label)}</option>`
+                ).join('')}
+              </select>
+            </div>
+            <div>
+              <label for="mod-cfg-order" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Ordem de Prioridade</label>
+              <input id="mod-cfg-order" type="number" min="1" max="99" class="field-input" value="${Number(effManifest.order ?? 99)}" />
+            </div>
+            <div>
+              <label for="mod-cfg-context" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Ambiente Visível</label>
+              <select id="mod-cfg-context" class="field-select">
+                <option value="trabalho" ${effCtx === 'trabalho' ? 'selected' : ''}>💼 Apenas Trabalho</option>
+                <option value="pessoal" ${effCtx === 'pessoal' ? 'selected' : ''}>👤 Apenas Pessoal</option>
+                <option value="ambos" ${effCtx === 'ambos' ? 'selected' : ''}>🔄 Ambos (Trabalho + Pessoal)</option>
+              </select>
+            </div>
+          </div>
+          <div class="hub-flex-between">
+            <span style="font-size:12px;color:var(--text-muted);">Sincronizado em <code>hub_central/config</code> no Firestore.</span>
+            <button type="button" class="btn btn--primary btn--sm tactile" id="mod-cfg-save-meta" data-mod-id="${HubCore.escapeHtml(rawManifest.id)}">💾 Salvar Identidade & Ambiente</button>
+          </div>
+        </div>
+
+        <!-- Slot específico montado pelo próprio módulo (mountSettings) -->
+        <div class="settings-block" id="cfg-module-custom-slot">
+          <div class="hub-empty-box">Carregando configurações específicas de ${HubCore.escapeHtml(effManifest.title)}...</div>
+        </div>
+      </div>`;
+
+    const customSlot = document.getElementById('cfg-module-custom-slot');
+    if (customSlot) {
+      if (hasCustomSettings) {
+        try {
+          await mod.mountSettings(customSlot, HubCore);
+        } catch (err) {
+          console.error(`Erro em mountSettings(${rawManifest.id}):`, err);
+          customSlot.innerHTML = `<div class="hub-alert-danger">Falha ao renderizar configurações específicas de ${HubCore.escapeHtml(effManifest.title)}.</div>`;
+        }
+      } else {
+        customSlot.innerHTML = `
+          <div class="hub-flex-between">
+            <div>
+              <h3 class="settings-block-title">🧩 Configurações Internas</h3>
+              <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">
+                Este módulo utiliza a configuração padrão de título, ícone, ordem e contexto acima. Para adicionar ajustes avançados próprios, exporte <code>mountSettings(container, HubCore)</code> em <code>modulos/${HubCore.escapeHtml(rawManifest.id)}/module.js</code>.
+              </p>
+            </div>
+          </div>`;
+      }
+    }
+    return;
+  }
+
+  // Sub-view 'home': Bloco A (Centrais do Hub) + Bloco B (Botões por Módulo)
   const feedbackHtml = state.zipFeedback
     ? `<div class="${
         state.zipFeedback.type === 'err'
@@ -515,111 +825,171 @@ function renderSettingsModal() {
       }" style="width:100%;justify-content:flex-start;padding:10px 14px;white-space:normal;">${HubCore.escapeHtml(state.zipFeedback.message)}</div>`
     : '';
 
-  const modulesListHtml = state.manifests
+  const globalTags = HubCore.getGlobalTags();
+  const uploadCats = HubCore.getUploadCategories();
+
+  const modulesCardsHtml = state.manifests
+    .map(getEffectiveManifest)
+    .sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
     .map((m) => {
       const effCtx = getEffectiveModuleContext(m);
-      const groupLabel =
-        m.group === 'principal' ? 'Camada Central' : m.group === 'especial' ? 'Cofre / Especial' : 'Ferramenta';
+      const ctxBadge =
+        effCtx === 'pessoal' ? '👤 Pessoal' : effCtx === 'trabalho' ? '💼 Trabalho' : '🔄 Ambos';
+      const iconSvg = ICON_MAP[m.icon] || ICON_MAP.layers;
+      const mod = state.mountedModules.get(m.id);
+      const hasCustom = typeof mod?.mountSettings === 'function';
       return `
-        <div class="hub-flex-between" style="padding:10px 12px;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-elevated);">
-          <div style="min-width:0;flex:1 1 200px;">
-            <div class="font-display" style="font-size:13.5px;font-weight:700;color:var(--text-primary);">
-              ${HubCore.escapeHtml(m.title)} <span class="font-mono" style="font-size:11px;color:var(--text-muted);">(${HubCore.escapeHtml(m.id)})</span>
+        <button type="button" class="settings-module-btn tactile" data-open-mod-settings="${HubCore.escapeHtml(m.id)}">
+          <div class="hub-flex-between" style="width:100%;flex-wrap:nowrap;">
+            <div class="hub-flex-row" style="min-width:0;">
+              <span class="hub-icon-box" style="width:36px;height:36px;border-radius:10px;">${iconSvg}</span>
+              <div style="min-width:0;">
+                <div class="font-display" style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${HubCore.escapeHtml(m.title)}</div>
+                <div class="font-mono" style="font-size:11px;color:var(--text-muted);">${HubCore.escapeHtml(m.id)}</div>
+              </div>
             </div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${HubCore.escapeHtml(groupLabel)} · ordem ${m.order ?? 99}</div>
+            <span class="status-badge status-badge--inactive">${ctxBadge}</span>
           </div>
-          <select class="field-select" style="width:auto;min-width:175px;min-height:36px;padding:6px 10px;font-size:12.5px;" data-mod-context-select="${HubCore.escapeHtml(m.id)}" aria-label="Escopo de ${HubCore.escapeHtml(m.title)}">
-            <option value="trabalho" ${effCtx === 'trabalho' ? 'selected' : ''}>💼 Apenas Trabalho</option>
-            <option value="pessoal" ${effCtx === 'pessoal' ? 'selected' : ''}>👤 Apenas Pessoal</option>
-            <option value="ambos" ${effCtx === 'ambos' ? 'selected' : ''}>🔄 Ambos (Trabalho + Pessoal)</option>
-          </select>
-        </div>`;
+          <div class="hub-flex-between" style="width:100%;margin-top:auto;">
+            <span style="font-size:11.5px;color:var(--text-muted);">${hasCustom ? 'Painel personalizado' : 'Identidade & Escopo'}</span>
+            <span style="font-size:12px;font-weight:700;color:var(--brand-blue);">Configurar →</span>
+          </div>
+        </button>`;
     })
     .join('');
 
-  slot.innerHTML = `
-    <div class="qg-modal-backdrop" data-close-settings-modal role="dialog" aria-modal="true" aria-label="Configurações do Hub">
-      <div class="qg-modal-card" onclick="event.stopPropagation()">
-        <div class="qg-modal-head">
-          <div>
-            <h3 class="qg-modal-title">⚙️ Configurações & Módulos Plug-and-Play</h3>
-            <p class="qg-modal-subtitle">Hub Central DuGeekSP v.${ASSET_VERSION} · Ambiente ativo: ${HubCore.currentContext === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho'}</p>
-          </div>
-          <button type="button" class="btn btn--secondary btn--sm tactile" data-close-settings-btn>✕ Fechar</button>
+  panel.innerHTML = `
+    <div class="settings-stage-card">
+      <div class="hub-flex-between" style="border-bottom:1px solid var(--border-hairline);padding-bottom:14px;">
+        <div>
+          <h2 class="panel-card__title">⚙️ Central de Configurações Modular</h2>
+          <p class="panel-card__subtitle">Hub Central DuGeekSP v.${ASSET_VERSION} · Ambiente ativo: ${HubCore.currentContext === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho'}</p>
+        </div>
+        <div class="hub-flex-row" style="flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-open-mother-btn">🛡️ Ficha do Hub Mãe</button>
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-reload-modules-btn">↻ Re-escanear Módulos</button>
+          <button type="button" class="btn btn--primary btn--sm tactile" data-action="close-settings-center">← Voltar ao Hub</button>
+        </div>
+      </div>
+
+      <!-- BLOCO A: Configurações Centrais do Hub -->
+      <div class="settings-block">
+        <div class="hub-flex-between">
+          <h3 class="settings-block-title">Bloco A — Configurações Centrais do Hub</h3>
+          <span class="status-badge status-badge--master">Núcleo v.${ASSET_VERSION}</span>
         </div>
 
-        <div class="qg-modal-body">
-          <!-- Seção 0: SDK — Desenvolvimento de Novos Módulos -->
-          <section class="hub-stack-sm settings-sdk-card">
+        <!-- A.4: Gerador de Botões para Barra de Favoritos -->
+        <div class="settings-sdk-card hub-flex-between">
+          <div style="min-width:220px;flex:1;">
+            <div class="font-display" style="font-size:15px;font-weight:800;color:var(--text-primary);">🔖 Gerador de Botões para Barra de Favoritos (Bookmarklets)</div>
+            <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">
+              Crie botões arrastáveis para salvar sites, capturar trechos de texto como Nota Rápida ou extrair dados/prints direto para o Hub.
+            </p>
+          </div>
+          <button type="button" class="btn btn--primary tactile" data-settings-view="bookmarklet">
+            ✨ Abrir Gerador (3 Passos) →
+          </button>
+        </div>
+
+        <!-- A.1 + A.2: Instalador .zip e SDK .md -->
+        <div class="hub-grid-2">
+          <div class="bm-step-card">
             <div class="hub-flex-between">
-              <div>
-                <div class="font-display" style="font-size:15px;font-weight:700;color:var(--text-primary);">📐 SDK — Desenvolvimento de Novos Módulos</div>
-                <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);line-height:1.45;">
-                  Baixe este arquivo e anexe-o em qualquer chat de IA ao solicitar um novo módulo para garantir 100% de compatibilidade visual e técnica com o Hub.
-                </p>
-              </div>
-              <span class="status-badge status-badge--active">Contrato v.${ASSET_VERSION}</span>
+              <div class="font-display" style="font-size:14.5px;font-weight:700;">📦 Instalar Módulo Novo (.zip)</div>
+              <span class="status-badge status-badge--master">Plug-and-Play</span>
             </div>
-            <div>
+            <div style="font-size:12px;color:var(--text-muted);">Pacote .zip com <code>manifest.json</code> e <code>module.js</code> para <code>/modulos/</code>.</div>
+            ${feedbackHtml}
+            <div id="cfg-zip-dropzone" class="settings-dropzone" role="button" tabindex="0" aria-label="Selecionar ou soltar arquivo .zip do módulo">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);">
+                ${
+                  state.zipFile
+                    ? `🗜️ ${HubCore.escapeHtml(state.zipFile.name)} (${formatBytes(state.zipFile.size)})`
+                    : 'Arraste o .zip aqui ou clique para selecionar'
+                }
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);">Máx 15 MB · Validação segura</div>
+              <input id="cfg-zip-input" type="file" accept=".zip,application/zip" hidden />
+            </div>
+            <div class="hub-flex-row" style="gap:8px;flex-wrap:wrap;">
+              <select id="cfg-zip-context" class="field-select" style="flex:1 1 170px;">
+                <option value="trabalho" ${state.zipContext === 'trabalho' ? 'selected' : ''}>💼 Apenas Trabalho</option>
+                <option value="pessoal" ${state.zipContext === 'pessoal' ? 'selected' : ''}>👤 Apenas Pessoal</option>
+                <option value="ambos" ${state.zipContext === 'ambos' ? 'selected' : ''}>🔄 Ambos (Trabalho + Pessoal)</option>
+              </select>
+              <button type="button" class="btn btn--primary tactile" id="cfg-install-zip-btn" ${!state.zipFile || state.zipInstalling ? 'disabled' : ''}>
+                ${state.zipInstalling ? 'Instalando...' : 'Instalar Módulo'}
+              </button>
+            </div>
+          </div>
+
+          <div class="bm-step-card">
+            <div class="hub-flex-between">
+              <div class="font-display" style="font-size:14.5px;font-weight:700;">📥 Baixar Requisitos para Criar Módulo Novo (.md)</div>
+              <span class="status-badge status-badge--active">SDK v.${ASSET_VERSION}</span>
+            </div>
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+              Manual oficial (<code>REQUISITOS_MODULO_HUB.md</code>) com o contrato de <code>mount()</code>, <code>mountSettings()</code>, tokens CSS do <code>core/theme.css</code> e helpers do <code>HubCore</code>.
+            </p>
+            <div style="margin-top:auto;">
               <button type="button" class="btn btn--primary tactile" id="cfg-download-sdk-btn">
                 📥 Baixar Requisitos para Criar Módulo Novo (.md)
               </button>
             </div>
-          </section>
-
-          <!-- Seção 1: Instalar Módulo Novo (.zip) -->
-          <section class="hub-stack-sm" style="padding:14px;border-radius:14px;border:1px solid var(--border-hairline);background:var(--bg-elevated);">
-            <div class="hub-flex-between">
-              <div>
-                <div class="font-display" style="font-size:15px;font-weight:700;color:var(--text-primary);">📦 Instalar Módulo Novo (.zip)</div>
-                <div style="font-size:12px;color:var(--text-muted);">Envie um pacote .zip contendo <code>manifest.json</code> e <code>module.js</code> para instalar em <code>/modulos/</code>.</div>
-              </div>
-              <span class="status-badge status-badge--master">Plug-and-Play</span>
-            </div>
-
-            ${feedbackHtml}
-
-            <div id="cfg-zip-dropzone" class="settings-dropzone" role="button" tabindex="0" aria-label="Selecionar ou soltar arquivo .zip do módulo">
-              <div style="font-size:13.5px;font-weight:700;color:var(--text-primary);">
-                ${
-                  state.zipFile
-                    ? `🗜️ ${HubCore.escapeHtml(state.zipFile.name)} (${formatBytes(state.zipFile.size)})`
-                    : 'Arraste o arquivo .zip aqui ou clique para selecionar'
-                }
-              </div>
-              <div style="font-size:11.5px;color:var(--text-muted);">Máximo 15 MB · Validação segura de manifest.json e module.js</div>
-              <input id="cfg-zip-input" type="file" accept=".zip,application/zip" hidden />
-            </div>
-
-            <div class="hub-grid-2" style="align-items:end;">
-              <div>
-                <label for="cfg-zip-context" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:var(--text-secondary);">Onde este módulo deve aparecer?</label>
-                <select id="cfg-zip-context" class="field-select">
-                  <option value="trabalho" ${state.zipContext === 'trabalho' ? 'selected' : ''}>💼 Apenas Trabalho</option>
-                  <option value="pessoal" ${state.zipContext === 'pessoal' ? 'selected' : ''}>👤 Apenas Pessoal</option>
-                  <option value="ambos" ${state.zipContext === 'ambos' ? 'selected' : ''}>🔄 Ambos (Trabalho + Pessoal)</option>
-                </select>
-              </div>
-              <button type="button" class="btn btn--primary tactile" id="cfg-install-zip-btn" ${!state.zipFile || state.zipInstalling ? 'disabled' : ''}>
-                ${state.zipInstalling ? 'Instalando Módulo...' : 'Instalar Módulo Agora'}
-              </button>
-            </div>
-          </section>
-
-          <!-- Seção 2: Módulos Instalados e Escopo -->
-          <section class="hub-stack-sm">
-            <div class="hub-flex-between">
-              <div class="font-display" style="font-size:14.5px;font-weight:700;color:var(--text-primary);">🧩 Módulos Instalados (${state.manifests.length})</div>
-              <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-reload-modules-btn">↻ Re-escanear Módulos</button>
-            </div>
-            <div class="hub-stack-sm">${modulesListHtml}</div>
-          </section>
+          </div>
         </div>
 
-        <div class="qg-modal-footer">
-          <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-open-mother-btn">🛡️ Ficha Técnica do Hub Mãe</button>
-          <button type="button" class="btn btn--primary btn--sm tactile" data-close-settings-btn>Concluir</button>
+        <!-- A.3: Categorias e Tags Globais -->
+        <div class="bm-step-card">
+          <div class="hub-flex-between">
+            <div class="font-display" style="font-size:14.5px;font-weight:700;">🏷️ Categorias e Tags Globais</div>
+            <span style="font-size:11.5px;color:var(--text-muted);">Disponíveis para filtros e uploads em todo o Hub</span>
+          </div>
+          <div class="hub-grid-2">
+            <div class="hub-stack-sm">
+              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Tags Globais (${globalTags.length})</div>
+              <div class="hub-flex-row">
+                <input id="cfg-new-global-tag" type="text" class="field-input" placeholder="Nova tag global..." value="${HubCore.escapeHtml(state.newGlobalTag)}" />
+                <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-add-global-tag">+ Tag</button>
+              </div>
+              <div class="tag-chip-list">
+                ${globalTags
+                  .map(
+                    (tag) => `<span class="tag-chip"><span>#${HubCore.escapeHtml(tag)}</span><button type="button" class="tag-chip-remove" data-del-global-tag="${HubCore.escapeHtml(tag)}" title="Remover tag">✕</button></span>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+
+            <div class="hub-stack-sm">
+              <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Categorias/Pastas de Upload (${uploadCats.length})</div>
+              <div class="hub-flex-row">
+                <input id="cfg-new-upload-cat" type="text" class="field-input" placeholder="Nova categoria de arquivo..." value="${HubCore.escapeHtml(state.newUploadCat)}" />
+                <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-add-upload-cat">+ Categoria</button>
+              </div>
+              <div class="tag-chip-list">
+                ${uploadCats
+                  .map(
+                    (cat) => `<span class="tag-chip"><span>📂 ${HubCore.escapeHtml(cat)}</span>${cat === 'geral' ? '' : `<button type="button" class="tag-chip-remove" data-del-upload-cat="${HubCore.escapeHtml(cat)}" title="Remover categoria">✕</button>`}</span>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
+
+      <!-- BLOCO B: Configurações Específicas por Módulo -->
+      <div class="settings-block">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">Bloco B — Configurações Específicas por Módulo</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Clique em qualquer módulo abaixo para ajustar preferências internas, pastas, perfis ou ambiente visível.</p>
+          </div>
+          <span class="status-badge status-badge--inactive">${state.manifests.length} módulos</span>
+        </div>
+        <div class="settings-module-grid">${modulesCardsHtml}</div>
       </div>
     </div>`;
 }
@@ -628,7 +998,7 @@ async function handleInstallModuleZip() {
   if (!state.zipFile || state.zipInstalling) return;
   state.zipInstalling = true;
   state.zipFeedback = null;
-  renderSettingsModal();
+  await renderSettingsCenter();
 
   const res = await HubCore.installModuleZip(state.zipFile, state.zipContext);
   state.zipInstalling = false;
@@ -649,7 +1019,7 @@ async function handleInstallModuleZip() {
     };
     HubCore.toast(`Módulo "${res.module?.title || installedId}" instalado!`);
     await reloadModules(true);
-    renderSettingsModal();
+    await renderSettingsCenter();
     return;
   }
 
@@ -665,7 +1035,7 @@ async function handleInstallModuleZip() {
       message: res.error || 'Falha ao instalar módulo .zip.',
     };
   }
-  renderSettingsModal();
+  await renderSettingsCenter();
 }
 
 async function downloadSdkManual() {
@@ -705,22 +1075,38 @@ async function downloadSdkManual() {
   }
 }
 
-function setupSettingsModalDelegation() {
-  const host = getModalHost();
+function setupSettingsStageDelegation() {
+  const stage = document.getElementById('hub-main-stage');
+  if (!stage) return;
 
-  host.addEventListener('click', (e) => {
-    const slot = document.getElementById('settings-modal-slot');
-    if (!slot || !slot.contains(e.target)) return;
+  stage.addEventListener('click', async (e) => {
+    const settingsPanel = document.getElementById('hub-settings-stage');
+    if (!settingsPanel || !settingsPanel.contains(e.target)) return;
 
-    if (e.target.hasAttribute('data-close-settings-modal') || e.target.closest('[data-close-settings-btn]')) {
-      state.settingsOpen = false;
-      renderSettingsModal();
-      renderSidebars();
+    if (e.target.closest('[data-action="close-settings-center"]')) {
+      closeSettingsCenter();
+      return;
+    }
+
+    const viewBtn = e.target.closest('[data-settings-view]');
+    if (viewBtn) {
+      const nextView = viewBtn.getAttribute('data-settings-view') || 'home';
+      state.settingsView = nextView;
+      if (nextView === 'home') state.settingsModuleId = null;
+      await renderSettingsCenter();
+      return;
+    }
+
+    const openModBtn = e.target.closest('[data-open-mod-settings]');
+    if (openModBtn) {
+      state.settingsModuleId = openModBtn.getAttribute('data-open-mod-settings');
+      state.settingsView = 'module';
+      await renderSettingsCenter();
       return;
     }
 
     if (e.target.closest('#cfg-download-sdk-btn')) {
-      void downloadSdkManual();
+      await downloadSdkManual();
       return;
     }
 
@@ -730,68 +1116,178 @@ function setupSettingsModalDelegation() {
     }
 
     if (e.target.closest('#cfg-install-zip-btn')) {
-      void handleInstallModuleZip();
+      await handleInstallModuleZip();
       return;
     }
 
     if (e.target.closest('#cfg-reload-modules-btn')) {
-      void reloadModules(true).then(() => {
-        HubCore.toast('Lista de módulos atualizada!');
-        renderSettingsModal();
-      });
+      await reloadModules(true);
+      HubCore.toast('Lista de módulos atualizada!', 'success');
+      await renderSettingsCenter();
       return;
     }
 
     if (e.target.closest('#cfg-open-mother-btn')) {
-      state.settingsOpen = false;
-      renderSettingsModal();
+      closeSettingsCenter();
       ensurePrincipalVisible('projetos');
       HubCore.emit('projetos:open-mother');
+      return;
+    }
+
+    // Tags Globais & Categorias de Upload
+    if (e.target.closest('#cfg-add-global-tag')) {
+      const val = (document.getElementById('cfg-new-global-tag')?.value || '').trim();
+      if (!val) return;
+      const tags = HubCore.getGlobalTags();
+      if (!tags.some((t) => t.toLowerCase() === val.toLowerCase())) {
+        tags.push(val);
+        await HubCore.saveGlobalHubConfig({ globalTags: tags });
+        HubCore.toast(`Tag "#${val}" adicionada!`, 'success');
+      }
+      state.newGlobalTag = '';
+      await renderSettingsCenter();
+      return;
+    }
+
+    const delTagBtn = e.target.closest('[data-del-global-tag]');
+    if (delTagBtn) {
+      const tag = delTagBtn.getAttribute('data-del-global-tag');
+      const next = HubCore.getGlobalTags().filter((t) => t !== tag);
+      await HubCore.saveGlobalHubConfig({ globalTags: next });
+      await renderSettingsCenter();
+      return;
+    }
+
+    if (e.target.closest('#cfg-add-upload-cat')) {
+      const raw = (document.getElementById('cfg-new-upload-cat')?.value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-');
+      if (!raw) return;
+      const cats = HubCore.getUploadCategories();
+      if (!cats.includes(raw)) {
+        cats.push(raw);
+        await HubCore.saveGlobalHubConfig({ uploadCategories: cats });
+        HubCore.toast(`Categoria "${raw}" adicionada!`, 'success');
+      }
+      state.newUploadCat = '';
+      await renderSettingsCenter();
+      return;
+    }
+
+    const delCatBtn = e.target.closest('[data-del-upload-cat]');
+    if (delCatBtn) {
+      const cat = delCatBtn.getAttribute('data-del-upload-cat');
+      const next = HubCore.getUploadCategories().filter((c) => c !== cat);
+      await HubCore.saveGlobalHubConfig({ uploadCategories: next });
+      await renderSettingsCenter();
+      return;
+    }
+
+    // Salvar Identidade / Ordem / Escopo do módulo selecionado
+    const saveMetaBtn = e.target.closest('#mod-cfg-save-meta');
+    if (saveMetaBtn) {
+      const modId = saveMetaBtn.getAttribute('data-mod-id');
+      if (!modId) return;
+      const title = (document.getElementById('mod-cfg-title')?.value || '').trim();
+      const icon = document.getElementById('mod-cfg-icon')?.value || 'layers';
+      const orderNum = Number(document.getElementById('mod-cfg-order')?.value || 99);
+      const nextCtx = normalizeModuleScope(document.getElementById('mod-cfg-context')?.value || 'ambos');
+
+      state.moduleContextOverrides[modId] = nextCtx;
+      state.moduleMetaOverrides[modId] = {
+        ...(state.moduleMetaOverrides[modId] || {}),
+        ...(title ? { title } : {}),
+        icon,
+        order: Number.isFinite(orderNum) ? orderNum : 99,
+      };
+      await persistOrderToFirestore();
+      void HubCore.updateModuleContextOnServer(modId, nextCtx);
+      renderSidebars();
+      HubCore.toast(`Configurações de "${title || modId}" salvas!`, 'success');
+      await renderSettingsCenter();
+      return;
+    }
+
+    // Gerador de Bookmarklets (3 passos)
+    const bmTypeBtn = e.target.closest('[data-bm-type]');
+    if (bmTypeBtn) {
+      const nextType = bmTypeBtn.getAttribute('data-bm-type') || 'site';
+      const prevDefault = BOOKMARKLET_PRESETS[state.bmType]?.defaultLabel || '';
+      const currentInputVal = (document.getElementById('bm-label-input')?.value || state.bmLabel || '').trim();
+      state.bmType = nextType;
+      if (!currentInputVal || currentInputVal === prevDefault || Object.values(BOOKMARKLET_PRESETS).some((p) => p.defaultLabel === currentInputVal)) {
+        state.bmLabel = BOOKMARKLET_PRESETS[nextType]?.defaultLabel || 'Salvar no Hub';
+      } else {
+        state.bmLabel = currentInputVal;
+      }
+      await renderSettingsCenter();
+      return;
+    }
+
+    if (e.target.closest('#bm-draggable-link')) {
+      e.preventDefault();
+      HubCore.toast('Arraste este botão azul para a Barra de Favoritos do navegador ou clique em "Copiar Código".');
+      return;
+    }
+
+    if (e.target.closest('#bm-copy-href-btn')) {
+      await HubCore.copyText(buildBookmarkletHref(state.bmType, state.bmDefaultContext), 'Código do favorito');
     }
   });
 
-  host.addEventListener('change', async (e) => {
-    const slot = document.getElementById('settings-modal-slot');
-    if (!slot || !slot.contains(e.target)) return;
+  stage.addEventListener('input', (e) => {
+    const settingsPanel = document.getElementById('hub-settings-stage');
+    if (!settingsPanel || !settingsPanel.contains(e.target)) return;
+
+    if (e.target.id === 'cfg-new-global-tag') {
+      state.newGlobalTag = e.target.value;
+    } else if (e.target.id === 'cfg-new-upload-cat') {
+      state.newUploadCat = e.target.value;
+    } else if (e.target.id === 'bm-label-input') {
+      state.bmLabel = e.target.value;
+      const linkEl = document.getElementById('bm-draggable-link');
+      if (linkEl) {
+        const displayLabel = state.bmLabel.trim() || BOOKMARKLET_PRESETS[state.bmType].defaultLabel;
+        linkEl.innerHTML = `<span>🔖</span><span>${HubCore.escapeHtml(displayLabel)}</span>`;
+      }
+    }
+  });
+
+  stage.addEventListener('change', async (e) => {
+    const settingsPanel = document.getElementById('hub-settings-stage');
+    if (!settingsPanel || !settingsPanel.contains(e.target)) return;
 
     if (e.target.id === 'cfg-zip-input' && e.target.files?.[0]) {
       state.zipFile = e.target.files[0];
       state.zipFeedback = null;
-      renderSettingsModal();
+      await renderSettingsCenter();
       return;
     }
-
     if (e.target.id === 'cfg-zip-context') {
       state.zipContext = normalizeModuleScope(e.target.value);
       return;
     }
-
-    const modId = e.target.getAttribute('data-mod-context-select');
-    if (modId) {
-      const nextCtx = normalizeModuleScope(e.target.value);
-      state.moduleContextOverrides[modId] = nextCtx;
-      await persistOrderToFirestore();
-      void HubCore.updateModuleContextOnServer(modId, nextCtx);
-      renderSidebars();
-      applyStageVisibilityAndOrder();
-      HubCore.toast(`Escopo de "${modId}" atualizado!`);
+    if (e.target.id === 'bm-ctx-select') {
+      state.bmDefaultContext = e.target.value === 'pessoal' ? 'pessoal' : 'trabalho';
+      await renderSettingsCenter();
     }
   });
 
-  host.addEventListener('dragover', (e) => {
+  stage.addEventListener('dragover', (e) => {
     const dz = e.target.closest('#cfg-zip-dropzone');
     if (!dz) return;
     e.preventDefault();
     dz.classList.add('is-dragover');
   });
 
-  host.addEventListener('dragleave', (e) => {
+  stage.addEventListener('dragleave', (e) => {
     const dz = e.target.closest('#cfg-zip-dropzone');
     if (!dz) return;
     dz.classList.remove('is-dragover');
   });
 
-  host.addEventListener('drop', (e) => {
+  stage.addEventListener('drop', async (e) => {
     const dz = e.target.closest('#cfg-zip-dropzone');
     if (!dz) return;
     e.preventDefault();
@@ -800,11 +1296,14 @@ function setupSettingsModalDelegation() {
     if (file) {
       state.zipFile = file;
       state.zipFeedback = null;
-      renderSettingsModal();
+      await renderSettingsCenter();
     }
   });
 }
 
+// ============================================================================
+// INTERAÇÕES DA SIDEBAR
+// ============================================================================
 function handleSidebarInteraction(e) {
   const target = e.target.closest('button');
   if (!target) return;
@@ -835,10 +1334,15 @@ function handleSidebarInteraction(e) {
   const focusId = target.getAttribute('data-focus-id');
   if (focusId) {
     closeMobileIfOpen();
+    if (state.settingsOpen) {
+      state.settingsOpen = false;
+      state.settingsView = 'home';
+      state.settingsModuleId = null;
+    }
     if (!state.pinnedIds.has(focusId)) {
       state.focusedPrincipalId = focusId;
-      applyStageVisibilityAndOrder();
     }
+    applyStageVisibilityAndOrder();
     const el = document.getElementById(`hub-layer-${focusId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -868,31 +1372,39 @@ function handleSidebarInteraction(e) {
     } else {
       state.favoritesSubOpen = !state.favoritesSubOpen;
     }
+    if (state.settingsOpen) {
+      state.settingsOpen = false;
+    }
     if (!state.pinnedIds.has('favoritos')) {
       state.focusedPrincipalId = 'favoritos';
-      applyStageVisibilityAndOrder();
     }
+    applyStageVisibilityAndOrder();
     renderSidebars();
   } else if (action === 'fav-add-site') {
     closeMobileIfOpen();
+    if (state.settingsOpen) closeSettingsCenter();
     ensurePrincipalVisible('favoritos');
     HubCore.emit('favoritos:add-site');
   } else if (action === 'fav-categories') {
     closeMobileIfOpen();
+    if (state.settingsOpen) closeSettingsCenter();
     ensurePrincipalVisible('favoritos');
     HubCore.emit('favoritos:manage-categories');
   } else if (action === 'fav-edit-links') {
     closeMobileIfOpen();
+    if (state.settingsOpen) closeSettingsCenter();
     ensurePrincipalVisible('favoritos');
     state.editLinksMode = !state.editLinksMode;
     HubCore.emit('favoritos:set-edit-mode', state.editLinksMode);
     renderSidebars();
   } else if (action === 'open-new-station') {
     closeMobileIfOpen();
+    if (state.settingsOpen) closeSettingsCenter();
     ensurePrincipalVisible('estacoes');
     HubCore.emit('estacoes:new');
   } else if (action === 'open-new-agent') {
     closeMobileIfOpen();
+    if (state.settingsOpen) closeSettingsCenter();
     ensurePrincipalVisible('favoritos');
     HubCore.emit('favoritos:add-agent');
   } else if (action === 'open-search') {
@@ -900,6 +1412,7 @@ function handleSidebarInteraction(e) {
     HubCore.emit('search:open');
   } else if (action === 'toggle-reorder') {
     closeMobileIfOpen();
+    if (state.settingsOpen) state.settingsOpen = false;
     if (state.reorderMode) {
       state.reorderMode = false;
       void persistOrderToFirestore();
@@ -912,20 +1425,25 @@ function handleSidebarInteraction(e) {
     applyStageVisibilityAndOrder();
   } else if (action === 'open-settings') {
     closeMobileIfOpen();
-    state.settingsOpen = true;
-    state.zipFeedback = null;
-    renderSettingsModal();
-    renderSidebars();
+    if (state.settingsOpen && state.settingsView === 'home') {
+      closeSettingsCenter();
+    } else {
+      openSettingsCenter('home', null);
+    }
   }
 }
 
 function ensurePrincipalVisible(id) {
   const manifest = state.manifests.find((m) => m.id === id);
   if (manifest && !isModuleVisibleInActiveContext(manifest)) return;
+  if (state.settingsOpen) {
+    state.settingsOpen = false;
+  }
   if (!state.pinnedIds.has(id) && state.focusedPrincipalId !== id) {
     state.focusedPrincipalId = id;
-    applyStageVisibilityAndOrder();
   }
+  applyStageVisibilityAndOrder();
+  renderSidebars();
 }
 
 // ============================================================================
@@ -946,7 +1464,7 @@ function applyStageVisibilityAndOrder() {
   const stage = document.getElementById('hub-main-stage');
   if (!stage) return;
 
-  const manifestMap = new Map(state.manifests.map((m) => [m.id, m]));
+  const manifestMap = new Map(state.manifests.map((m) => [m.id, getEffectiveManifest(m)]));
   const orderedIds = normalizeOrder(
     state.layerOrder,
     state.manifests.filter((m) => m.group === 'principal').map((m) => m.id)
@@ -960,7 +1478,8 @@ function applyStageVisibilityAndOrder() {
     if (!shell) return;
     const manifest = manifestMap.get(id);
     const contextAllowed = manifest ? isModuleVisibleInActiveContext(manifest) : true;
-    const isVisible = contextAllowed && (state.pinnedIds.has(id) || state.focusedPrincipalId === id);
+    const isVisible =
+      !state.settingsOpen && contextAllowed && (state.pinnedIds.has(id) || state.focusedPrincipalId === id);
     shell.hidden = !isVisible;
     if (isVisible) visibleCount += 1;
 
@@ -988,7 +1507,7 @@ function applyStageVisibilityAndOrder() {
   });
 
   let emptyHint = document.getElementById('hub-stage-empty');
-  if (visibleCount === 0) {
+  if (!state.settingsOpen && visibleCount === 0) {
     if (!emptyHint) {
       emptyHint = document.createElement('div');
       emptyHint.id = 'hub-stage-empty';
@@ -1000,6 +1519,8 @@ function applyStageVisibilityAndOrder() {
   } else if (emptyHint) {
     emptyHint.remove();
   }
+
+  void renderSettingsCenter();
 }
 
 function setupStageReorderDelegation() {
@@ -1155,23 +1676,357 @@ async function reloadModules(isHotReload = false) {
 }
 
 // ============================================================================
-// CAPTURA DE BOOKMARKLET (?acao=novo-site) & ATALHOS GLOBAIS
+// RECEPTOR AUTOMÁTICO DE BOOKMARKLETS (quick_save_url, quick_note, quick_capture)
 // ============================================================================
 function inspectBookmarkletUrl() {
   try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('acao') === 'novo-site') {
-      const url = params.get('url') || '';
-      const title = params.get('titulo') || '';
-      if (url) {
-        HubCore.pendingBookmarklet = { url, title };
-        const cleanUrl = `${window.location.origin}${window.location.pathname}`;
-        window.history.replaceState({}, document.title, cleanUrl);
+    if (typeof window !== 'undefined' && window.__HUB_QUICK_ACTION__) {
+      HubCore.pendingQuickAction = window.__HUB_QUICK_ACTION__;
+      delete window.__HUB_QUICK_ACTION__;
+    } else {
+      const params = new URLSearchParams(window.location.search);
+      const quickSaveUrl = params.get('quick_save_url');
+      const quickNote = params.get('quick_note');
+      const quickCapture = params.get('quick_capture');
+      const legacyAction = params.get('acao');
+
+      if (quickSaveUrl) {
+        HubCore.pendingQuickAction = {
+          type: 'quick_save_url',
+          url: quickSaveUrl,
+          title: params.get('quick_save_title') || '',
+          context: params.get('quick_ctx') || '',
+        };
+      } else if (quickNote) {
+        HubCore.pendingQuickAction = {
+          type: 'quick_note',
+          text: quickNote,
+          title: params.get('quick_note_title') || '',
+          sourceUrl: params.get('quick_note_url') || '',
+          context: params.get('quick_ctx') || '',
+        };
+      } else if (quickCapture) {
+        HubCore.pendingQuickAction = {
+          type: 'quick_capture',
+          rawPayload: quickCapture,
+          context: params.get('quick_ctx') || '',
+        };
+      } else if (legacyAction === 'novo-site' && params.get('url')) {
+        HubCore.pendingQuickAction = {
+          type: 'legacy_novo_site',
+          url: params.get('url') || '',
+          title: params.get('titulo') || '',
+          context: params.get('quick_ctx') || '',
+        };
       }
+    }
+
+    if (HubCore.pendingQuickAction) {
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, document.title, cleanUrl);
     }
   } catch {
     // ignore
   }
+}
+
+function renderQuickActionModal() {
+  let slot = document.getElementById('quick-action-modal-slot');
+  if (!slot) {
+    slot = document.createElement('div');
+    slot.id = 'quick-action-modal-slot';
+    getModalHost().appendChild(slot);
+  }
+
+  const qa = state.quickActionModal;
+  if (!qa) {
+    slot.innerHTML = '';
+    return;
+  }
+
+  if (qa.type === 'quick_save_url') {
+    slot.innerHTML = `
+      <div class="qg-modal-backdrop" data-close-qa-modal role="dialog" aria-modal="true" aria-label="Favorito Salvo via Bookmarklet">
+        <div class="qg-modal-card is-compact" onclick="event.stopPropagation()">
+          <div class="qg-modal-head">
+            <div>
+              <h3 class="qg-modal-title">${qa.error ? '⚠️ Erro ao Salvar Favorito' : '✅ Favorito Salvo no Hub!'}</h3>
+              <p class="qg-modal-subtitle">Receptor Automático · Ambiente ${qa.context === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho'}</p>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm tactile" data-close-qa-btn>✕</button>
+          </div>
+          <div class="qg-modal-body">
+            ${
+              qa.error
+                ? `<div class="hub-alert-danger">${HubCore.escapeHtml(qa.error)}</div>`
+                : `<div class="hub-card-item">
+                    <div class="hub-flex-row">
+                      <img src="${HubCore.escapeHtml(HubCore.buildFaviconUrl(qa.domain))}" alt="" width="28" height="28" style="border-radius:8px;" onerror="this.style.display='none'" />
+                      <div style="min-width:0;">
+                        <div class="font-display" style="font-size:15px;font-weight:800;">${HubCore.escapeHtml(qa.name)}</div>
+                        <div style="font-size:12px;color:var(--text-muted);word-break:break-all;">${HubCore.escapeHtml(qa.url)}</div>
+                      </div>
+                    </div>
+                  </div>`
+            }
+          </div>
+          <div class="qg-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm tactile" id="qa-goto-fav-btn">⭐ Ver nos Favoritos</button>
+            <button type="button" class="btn btn--primary btn--sm tactile" data-close-qa-btn>Concluir</button>
+          </div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (qa.type === 'quick_capture') {
+    const data = qa.capture || {};
+    slot.innerHTML = `
+      <div class="qg-modal-backdrop" data-close-qa-modal role="dialog" aria-modal="true" aria-label="Captura Visual da Página">
+        <div class="qg-modal-card is-compact" onclick="event.stopPropagation()">
+          <div class="qg-modal-head">
+            <div>
+              <h3 class="qg-modal-title">📸 Captura Registrada no Hub!</h3>
+              <p class="qg-modal-subtitle">Salva em Arquivos (<code>prints</code>) · Ambiente ${qa.context === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho'}</p>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm tactile" data-close-qa-btn>✕</button>
+          </div>
+          <div class="qg-modal-body">
+            ${qa.screenshotSaved ? `<div class="status-badge status-badge--active">✅ Screenshot PNG salvo em Arquivos!</div>` : ''}
+            <div class="hub-card-item">
+              <div class="font-display" style="font-size:15px;font-weight:800;">${HubCore.escapeHtml(data.title || 'Página Capturada')}</div>
+              <div style="font-size:12px;color:var(--brand-blue);word-break:break-all;">${HubCore.escapeHtml(data.url || '')}</div>
+              ${data.description ? `<p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">${HubCore.escapeHtml(data.description)}</p>` : ''}
+              <div class="hub-flex-row" style="gap:6px;flex-wrap:wrap;margin-top:4px;">
+                ${data.viewport ? `<span class="status-badge status-badge--inactive">🖥️ ${HubCore.escapeHtml(data.viewport)}</span>` : ''}
+                ${typeof data.imagesCount === 'number' ? `<span class="status-badge status-badge--inactive">🖼️ ${data.imagesCount} imagens</span>` : ''}
+              </div>
+              ${
+                data.ogImage
+                  ? `<img src="${HubCore.escapeHtml(data.ogImage)}" alt="Prévia OpenGraph" style="max-height:140px;width:100%;object-fit:cover;border-radius:10px;border:1px solid var(--border-hairline);margin-top:6px;" onerror="this.style.display='none'" />`
+                  : ''
+              }
+            </div>
+            <div style="padding:12px;border-radius:12px;border:1px dashed var(--brand-blue);background:var(--brand-blue-soft);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:12.5px;font-weight:600;color:var(--text-primary);">Quer anexar também o print PNG da aba?</span>
+              <button type="button" class="btn btn--primary btn--sm tactile" id="qa-capture-png-btn" ${state.quickCapturingScreen ? 'disabled' : ''}>
+                ${state.quickCapturingScreen ? 'Capturando...' : '📸 Capturar Print PNG'}
+              </button>
+            </div>
+          </div>
+          <div class="qg-modal-footer">
+            <button type="button" class="btn btn--secondary btn--sm tactile" id="qa-open-files-btn">📁 Abrir Arquivos</button>
+            <button type="button" class="btn btn--primary btn--sm tactile" data-close-qa-btn>Concluir</button>
+          </div>
+        </div>
+      </div>`;
+  }
+}
+
+async function capturePngToFiles(captureMeta, scope) {
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    HubCore.toast('Captura de tela (getDisplayMedia) não suportada neste navegador.');
+    return;
+  }
+  state.quickCapturingScreen = true;
+  renderQuickActionModal();
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { preferCurrentTab: false }, audio: false });
+    const video = document.createElement('video');
+    video.srcObject = stream;
+    await video.play();
+    await new Promise((r) => setTimeout(r, 180));
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stream.getTracks().forEach((t) => t.stop());
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Falha ao gerar PNG.');
+    const safeName = `print_${(captureMeta.title || 'pagina').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 28)}_${Date.now()}.png`;
+    const file = new File([blob], safeName, { type: 'image/png' });
+
+    const phpRes = await HubCore.uploadFileToHost(file, scope, 'prints');
+    if (!phpRes.ok) {
+      const dataUrl = canvas.toDataURL('image/png', 0.85);
+      await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.FILES, `ufile_${Date.now()}`, {
+        name: safeName,
+        scope,
+        context: scope,
+        folder: 'prints',
+        size: blob.size,
+        mime: 'image/png',
+        dataUrl: dataUrl.length < 750_000 ? dataUrl : '',
+        sourceUrl: captureMeta.url || '',
+        createdAt: new Date().toISOString(),
+      });
+    }
+    if (state.quickActionModal) {
+      state.quickActionModal.screenshotSaved = true;
+    }
+    HubCore.toast('Print PNG salvo em Arquivos/prints!', 'success');
+  } catch (err) {
+    console.warn('Captura de print cancelada ou falhou:', err);
+    HubCore.toast('Captura de tela cancelada.');
+  } finally {
+    state.quickCapturingScreen = false;
+    renderQuickActionModal();
+  }
+}
+
+async function handleIncomingQuickAction(action) {
+  if (!action || typeof action !== 'object') return;
+  const targetCtx = action.context === 'pessoal' ? 'pessoal' : action.context === 'trabalho' ? 'trabalho' : HubCore.currentContext || 'trabalho';
+  if (action.context === 'pessoal' || action.context === 'trabalho') {
+    HubCore.setContext(action.context);
+    renderContextToggleUI();
+  }
+
+  if (action.type === 'legacy_novo_site') {
+    ensurePrincipalVisible('favoritos');
+    HubCore.emit('favoritos:bookmarklet', { url: action.url, title: action.title });
+    return;
+  }
+
+  if (action.type === 'quick_save_url') {
+    const checked = HubCore.sanitizeUrl(action.url);
+    if (!checked.valid) {
+      state.quickActionModal = {
+        type: 'quick_save_url',
+        context: targetCtx,
+        error: 'A URL enviada pelo botão de favorito não é válida.',
+      };
+      renderQuickActionModal();
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const siteId = `usite_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const name = (action.title || '').trim() || checked.suggestedTitle;
+    try {
+      await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.SITES, siteId, {
+        name,
+        url: checked.url,
+        domain: checked.domain,
+        faviconUrl: HubCore.buildFaviconUrl(checked.domain),
+        categoryId: 'ucat_geral',
+        browserProfile: 'Chrome • Principal',
+        context: targetCtx,
+        createdAt: nowIso,
+        updatedAtIso: nowIso,
+      });
+      ensurePrincipalVisible('favoritos');
+      HubCore.toast(`Favorito "${name}" salvo no Hub!`, 'success');
+      state.quickActionModal = {
+        type: 'quick_save_url',
+        context: targetCtx,
+        name,
+        url: checked.url,
+        domain: checked.domain,
+      };
+      renderQuickActionModal();
+    } catch (err) {
+      state.quickActionModal = {
+        type: 'quick_save_url',
+        context: targetCtx,
+        error: HubCore.formatFirestoreError(err, HubCore.COLLECTIONS.SITES),
+      };
+      renderQuickActionModal();
+    }
+    return;
+  }
+
+  if (action.type === 'quick_note') {
+    HubCore.emit('notas:quick-capture', {
+      text: action.text || '',
+      title: action.title || '',
+      sourceUrl: action.sourceUrl || '',
+      context: targetCtx,
+    });
+    return;
+  }
+
+  if (action.type === 'quick_capture') {
+    let parsed = {};
+    try {
+      parsed = JSON.parse(action.rawPayload || '{}');
+    } catch {
+      parsed = { title: 'Captura Web', url: String(action.rawPayload || '') };
+    }
+    const docId = `ufile_${Date.now()}`;
+    const summaryText = [
+      `Título: ${parsed.title || 'Sem título'}`,
+      `URL: ${parsed.url || '-'}`,
+      parsed.viewport ? `Viewport: ${parsed.viewport}` : '',
+      parsed.description ? `Descrição: ${parsed.description}` : '',
+      parsed.ogImage ? `Imagem OG: ${parsed.ogImage}` : '',
+      `Capturado em: ${parsed.capturedAt || new Date().toISOString()}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const jsonBlob = new Blob([JSON.stringify(parsed, null, 2)], { type: 'application/json' });
+    const dataUrl = `data:text/plain;charset=utf-8,${encodeURIComponent(summaryText)}`;
+
+    try {
+      await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.FILES, docId, {
+        name: `captura_${(parsed.title || 'pagina').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 26)}.txt`,
+        scope: targetCtx,
+        context: targetCtx,
+        folder: 'prints',
+        size: jsonBlob.size,
+        mime: 'text/plain',
+        dataUrl,
+        captureMeta: parsed,
+        createdAt: new Date().toISOString(),
+      });
+      HubCore.toast('Dados visuais da página salvos em Arquivos/prints!', 'success');
+    } catch (err) {
+      console.error('Erro ao salvar quick_capture:', err);
+    }
+
+    state.quickActionModal = {
+      type: 'quick_capture',
+      context: targetCtx,
+      capture: parsed,
+      screenshotSaved: false,
+    };
+    renderQuickActionModal();
+  }
+}
+
+function setupQuickActionModalDelegation() {
+  const host = getModalHost();
+  host.addEventListener('click', async (e) => {
+    const slot = document.getElementById('quick-action-modal-slot');
+    if (!slot || !slot.contains(e.target)) return;
+
+    if (e.target.hasAttribute('data-close-qa-modal') || e.target.closest('[data-close-qa-btn]')) {
+      state.quickActionModal = null;
+      renderQuickActionModal();
+      return;
+    }
+
+    if (e.target.closest('#qa-goto-fav-btn')) {
+      state.quickActionModal = null;
+      renderQuickActionModal();
+      ensurePrincipalVisible('favoritos');
+      document.getElementById('hub-layer-favoritos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    if (e.target.closest('#qa-open-files-btn')) {
+      state.quickActionModal = null;
+      renderQuickActionModal();
+      HubCore.emit('module:open', { id: 'arquivos' });
+      return;
+    }
+
+    if (e.target.closest('#qa-capture-png-btn') && state.quickActionModal?.capture) {
+      await capturePngToFiles(state.quickActionModal.capture, state.quickActionModal.context || 'trabalho');
+    }
+  });
 }
 
 // ============================================================================
@@ -1199,9 +2054,10 @@ function syncAuthViews() {
     renderContextToggleUI();
 
     void reloadModules(false).then(() => {
-      if (HubCore.pendingBookmarklet) {
-        ensurePrincipalVisible('favoritos');
-        HubCore.emit('favoritos:bookmarklet', HubCore.pendingBookmarklet);
+      if (HubCore.pendingQuickAction) {
+        const qa = HubCore.pendingQuickAction;
+        HubCore.pendingQuickAction = null;
+        void handleIncomingQuickAction(qa);
       }
     });
   } else {
@@ -1274,7 +2130,23 @@ function wireShellControls() {
     renderContextToggleUI();
     renderSidebars();
     applyStageVisibilityAndOrder();
-    if (state.settingsOpen) renderSettingsModal();
+  });
+
+  // Eventos para abrir Configurações / Gerador de Bookmarklets de dentro dos módulos
+  HubCore.on('hub:open-bookmarklet-generator', ({ presetType } = {}) => {
+    if (presetType && BOOKMARKLET_PRESETS[presetType]) {
+      state.bmType = presetType;
+      state.bmLabel = BOOKMARKLET_PRESETS[presetType].defaultLabel;
+    }
+    openSettingsCenter('bookmarklet', null);
+  });
+
+  HubCore.on('hub:open-settings', ({ moduleId } = {}) => {
+    if (moduleId) {
+      openSettingsCenter('module', moduleId);
+    } else {
+      openSettingsCenter('home', null);
+    }
   });
 
   // Tema Claro / Escuro
@@ -1282,7 +2154,7 @@ function wireShellControls() {
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
-  // Abrir Perfil Técnico Hub Mãe (v.2.4)
+  // Abrir Perfil Técnico Hub Mãe
   document.getElementById('btn-hub-version')?.addEventListener('click', () => {
     ensurePrincipalVisible('projetos');
     HubCore.emit('projetos:open-mother');
@@ -1293,10 +2165,11 @@ function wireShellControls() {
     void runConnectionCheck();
   });
 
-  // Delegação nos menus laterais desktop + mobile e modal de Configurações
+  // Delegação nos menus laterais desktop + mobile, Central de Configurações e Quick Actions
   document.getElementById('hub-sidebar-desktop')?.addEventListener('click', handleSidebarInteraction);
   document.getElementById('hub-mobile-drawer')?.addEventListener('click', handleSidebarInteraction);
-  setupSettingsModalDelegation();
+  setupSettingsStageDelegation();
+  setupQuickActionModalDelegation();
 
   // Botões flutuantes (Upload + Nota Rápida)
   document.getElementById('btn-float-upload')?.addEventListener('click', () => {

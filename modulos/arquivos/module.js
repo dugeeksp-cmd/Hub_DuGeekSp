@@ -1,9 +1,19 @@
 export async function mount(container, HubCore) {
+  const fileCfg = HubCore.getModuleSettings('arquivos', {
+    defaultScope: 'auto',
+    defaultFolder: 'geral',
+  });
+  const globalFolders = HubCore.getUploadCategories();
+
   const local = {
     open: false,
-    scope: HubCore.currentContext === 'pessoal' ? 'pessoal' : 'trabalho', // 'pessoal' | 'trabalho'
-    folder: 'geral',
-    foldersByScope: { pessoal: ['geral'], trabalho: ['geral'] },
+    scope: fileCfg.defaultScope === 'pessoal' || fileCfg.defaultScope === 'trabalho'
+      ? fileCfg.defaultScope
+      : HubCore.currentContext === 'pessoal'
+        ? 'pessoal'
+        : 'trabalho', // 'pessoal' | 'trabalho'
+    folder: fileCfg.defaultFolder || 'geral',
+    foldersByScope: { pessoal: [...globalFolders], trabalho: [...globalFolders] },
     phpFiles: [],
     cloudFiles: [],
     phpUnavailable: false,
@@ -34,9 +44,10 @@ export async function mount(container, HubCore) {
       local.phpUnavailable = false;
       local.phpFiles = Array.isArray(res.files) ? res.files : [];
       if (res.folders && typeof res.folders === 'object') {
+        const gCats = HubCore.getUploadCategories();
         local.foldersByScope = {
-          pessoal: Array.isArray(res.folders.pessoal) && res.folders.pessoal.length ? res.folders.pessoal : ['geral'],
-          trabalho: Array.isArray(res.folders.trabalho) && res.folders.trabalho.length ? res.folders.trabalho : ['geral'],
+          pessoal: [...new Set([...gCats, ...(Array.isArray(res.folders.pessoal) ? res.folders.pessoal : [])])],
+          trabalho: [...new Set([...gCats, ...(Array.isArray(res.folders.trabalho) ? res.folders.trabalho : [])])],
         };
       }
     }
@@ -287,16 +298,33 @@ export async function mount(container, HubCore) {
 
   HubCore.on('module:open', ({ id }) => {
     if (id === 'arquivos') {
-      local.scope = HubCore.currentContext === 'pessoal' ? 'pessoal' : 'trabalho';
-      local.folder = 'geral';
+      const cfg = HubCore.getModuleSettings('arquivos', { defaultScope: 'auto', defaultFolder: 'geral' });
+      local.scope = cfg.defaultScope === 'pessoal' || cfg.defaultScope === 'trabalho'
+        ? cfg.defaultScope
+        : HubCore.currentContext === 'pessoal'
+          ? 'pessoal'
+          : 'trabalho';
+      local.folder = cfg.defaultFolder || 'geral';
       local.open = true;
       void refreshPhpList();
     }
   });
 
+  HubCore.on('config:updated', () => {
+    const gCats = HubCore.getUploadCategories();
+    local.foldersByScope.pessoal = [...new Set([...gCats, ...local.foldersByScope.pessoal])];
+    local.foldersByScope.trabalho = [...new Set([...gCats, ...local.foldersByScope.trabalho])];
+    if (local.open) renderModal();
+  });
+
   HubCore.on('context:changed', (ctx) => {
-    local.scope = ctx === 'pessoal' ? 'pessoal' : 'trabalho';
-    local.folder = 'geral';
+    const cfg = HubCore.getModuleSettings('arquivos', { defaultScope: 'auto', defaultFolder: 'geral' });
+    local.scope = cfg.defaultScope === 'pessoal' || cfg.defaultScope === 'trabalho'
+      ? cfg.defaultScope
+      : ctx === 'pessoal'
+        ? 'pessoal'
+        : 'trabalho';
+    local.folder = cfg.defaultFolder || 'geral';
     if (local.open) renderModal();
   });
 
@@ -306,4 +334,94 @@ export async function mount(container, HubCore) {
   });
 
   container.innerHTML = '';
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('arquivos', {
+    defaultScope: 'auto',
+    defaultFolder: 'geral',
+  });
+
+  function render() {
+    const folders = HubCore.getUploadCategories();
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div>
+          <h3 class="settings-block-title">📁 Pastas & Categorias de Upload</h3>
+          <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Organize as subpastas padrão de upload (<code>uploads/trabalho</code> e <code>uploads/pessoal</code>).</p>
+        </div>
+
+        <div class="hub-grid-2">
+          <div>
+            <label for="files-set-scope" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Ambiente Inicial ao Abrir Upload</label>
+            <select id="files-set-scope" class="field-select">
+              <option value="auto" ${cfg.defaultScope === 'auto' ? 'selected' : ''}>🔄 Seguir ambiente ativo do Hub</option>
+              <option value="trabalho" ${cfg.defaultScope === 'trabalho' ? 'selected' : ''}>💼 Sempre Trabalho</option>
+              <option value="pessoal" ${cfg.defaultScope === 'pessoal' ? 'selected' : ''}>👤 Sempre Pessoal</option>
+            </select>
+          </div>
+          <div>
+            <label for="files-set-folder" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Subpasta Padrão de Destino</label>
+            <select id="files-set-folder" class="field-select">
+              ${folders.map((f) => `<option value="${HubCore.escapeHtml(f)}" ${cfg.defaultFolder === f ? 'selected' : ''}>📂 ${HubCore.escapeHtml(f)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="hub-stack-sm">
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Gerenciar Categorias/Pastas (${folders.length})</div>
+          <div class="hub-flex-row">
+            <input id="files-set-new-cat" type="text" class="field-input" placeholder="Nova pasta (ex: contratos, notas-fiscais)" />
+            <button type="button" class="btn btn--secondary btn--sm tactile" id="files-set-add-cat">+ Criar Pasta</button>
+          </div>
+          <div class="tag-chip-list">
+            ${folders.map((f) => `<span class="tag-chip"><span>📂 ${HubCore.escapeHtml(f)}</span>${f === 'geral' ? '' : `<button type="button" class="tag-chip-remove" data-del-files-cat="${HubCore.escapeHtml(f)}" title="Remover pasta">✕</button>`}</span>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  container.onchange = async (e) => {
+    if (e.target.id === 'files-set-scope') {
+      cfg = { ...cfg, defaultScope: e.target.value };
+      await HubCore.saveModuleSettings('arquivos', cfg);
+      HubCore.toast('Ambiente padrão de upload atualizado!', 'success');
+    } else if (e.target.id === 'files-set-folder') {
+      cfg = { ...cfg, defaultFolder: e.target.value };
+      await HubCore.saveModuleSettings('arquivos', cfg);
+      HubCore.toast('Subpasta padrão atualizada!', 'success');
+    }
+  };
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#files-set-add-cat')) {
+      const clean = (document.getElementById('files-set-new-cat')?.value || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '-');
+      if (!clean) return;
+      const list = HubCore.getUploadCategories();
+      if (!list.includes(clean)) {
+        list.push(clean);
+        await HubCore.saveGlobalHubConfig({ uploadCategories: list });
+        void HubCore.createHostFolder('trabalho', clean);
+        void HubCore.createHostFolder('pessoal', clean);
+        HubCore.toast(`Pasta "${clean}" criada!`, 'success');
+      }
+      render();
+      return;
+    }
+    const delCat = e.target.closest('[data-del-files-cat]')?.getAttribute('data-del-files-cat');
+    if (delCat) {
+      const next = HubCore.getUploadCategories().filter((f) => f !== delCat);
+      await HubCore.saveGlobalHubConfig({ uploadCategories: next });
+      if (cfg.defaultFolder === delCat) {
+        cfg = { ...cfg, defaultFolder: 'geral' };
+        await HubCore.saveModuleSettings('arquivos', cfg);
+      }
+      render();
+    }
+  };
+
+  render();
 }

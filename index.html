@@ -21,7 +21,48 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./core/theme.css?v=2.4" />
+    <link rel="stylesheet" href="./core/theme.css?v=2.5" />
+    <script>
+      // Receptor Automático de Bookmarklets (quick_save_url, quick_note, quick_capture)
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var quickSaveUrl = params.get('quick_save_url');
+          var quickNote = params.get('quick_note');
+          var quickCapture = params.get('quick_capture');
+          var legacyAction = params.get('acao');
+          if (quickSaveUrl) {
+            window.__HUB_QUICK_ACTION__ = {
+              type: 'quick_save_url',
+              url: quickSaveUrl,
+              title: params.get('quick_save_title') || '',
+              context: params.get('quick_ctx') || '',
+            };
+          } else if (quickNote) {
+            window.__HUB_QUICK_ACTION__ = {
+              type: 'quick_note',
+              text: quickNote,
+              title: params.get('quick_note_title') || '',
+              sourceUrl: params.get('quick_note_url') || '',
+              context: params.get('quick_ctx') || '',
+            };
+          } else if (quickCapture) {
+            window.__HUB_QUICK_ACTION__ = {
+              type: 'quick_capture',
+              rawPayload: quickCapture,
+              context: params.get('quick_ctx') || '',
+            };
+          } else if (legacyAction === 'novo-site' && params.get('url')) {
+            window.__HUB_QUICK_ACTION__ = {
+              type: 'legacy_novo_site',
+              url: params.get('url') || '',
+              title: params.get('titulo') || '',
+              context: params.get('quick_ctx') || '',
+            };
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <!-- Porta de Entrada (Google Auth + Senha 420933) -->
@@ -110,7 +151,7 @@
             class="version-chip tactile"
             title="Abrir Ficha Técnica do Hub Mãe"
           >
-            v.2.4
+            v.2.5
           </button>
         </div>
 
@@ -194,9 +235,9 @@
       <!-- Rodapé Global -->
       <footer id="hub-footer" class="hub-footer">
         <div>
-          <strong>Hub Central DuGeekSP <span id="hub-footer-version">v.2.4</span></strong> — Arquitetura Modular Plug-and-Play (Cloud Firestore SDK v13.5.0)
+          <strong>Hub Central DuGeekSP <span id="hub-footer-version">v.2.5</span></strong> — Arquitetura Modular Plug-and-Play (Cloud Firestore SDK v13.5.0)
         </div>
-        <div id="footer-last-sync" class="font-mono">v.2.4 · Sincronizando...</div>
+        <div id="footer-last-sync" class="font-mono">v.2.5 · Sincronizando...</div>
       </footer>
 
       <!-- Botões Flutuantes (Upload + Nota Rápida) -->
@@ -225,7 +266,7 @@
     <!-- Container para modais independentes dos módulos -->
     <div id="hub-modal-mounts"></div>
 
-    <!-- Núcleo ES Modules (apenas caminhos relativos ./ com anti-cache v=2.4) -->
-    <script type="module" src="./core/hub-loader.js?v=2.4"></script>
+    <!-- Núcleo ES Modules (apenas caminhos relativos ./ com anti-cache v=2.5) -->
+    <script type="module" src="./core/hub-loader.js?v=2.5"></script>
   </body>
 </html>

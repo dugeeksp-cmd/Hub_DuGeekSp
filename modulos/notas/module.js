@@ -132,9 +132,15 @@ export async function mount(container, HubCore) {
 
   async function saveEncryptedNote(noteObj) {
     if (!local.cryptoKey) throw new Error('Desbloqueie o bloco de notas primeiro.');
+    const defs = HubCore.getModuleSettings('notas', { defaultNoteContext: 'auto' });
+    const resolvedCtx =
+      noteObj.context ||
+      (defs.defaultNoteContext === 'trabalho' || defs.defaultNoteContext === 'pessoal'
+        ? defs.defaultNoteContext
+        : HubCore.currentContext || 'trabalho');
     const payloadWithCtx = {
       ...noteObj,
-      context: noteObj.context || HubCore.currentContext || 'trabalho',
+      context: resolvedCtx,
     };
     const encryptedPayload = await HubCore.crypto.encryptJson(local.cryptoKey, payloadWithCtx);
     await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.NOTES, payloadWithCtx.id, {
@@ -150,6 +156,9 @@ export async function mount(container, HubCore) {
       HubCore.toast('Gravação de áudio não suportada neste navegador.');
       return;
     }
+    const defs = HubCore.getModuleSettings('notas', { maxAudioSeconds: 90, enableDictation: true });
+    const maxSec = Number(defs.maxAudioSeconds) || 90;
+    const useDictation = defs.enableDictation !== false;
     navigator.mediaDevices
       .getUserMedia({ audio: true })
       .then((stream) => {
@@ -161,7 +170,7 @@ export async function mount(container, HubCore) {
         local.liveTranscript = '';
 
         // Ditado ao vivo (pt-BR) opcional
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const SpeechRec = useDictation ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
         if (SpeechRec) {
           try {
             const sr = new SpeechRec();
@@ -224,7 +233,7 @@ export async function mount(container, HubCore) {
         recorder.start();
         local.recordTimer = setInterval(() => {
           local.recordingSeconds += 1;
-          if (local.recordingSeconds >= 90) {
+          if (local.recordingSeconds >= maxSec) {
             recorder.stop();
           }
           renderModals();
@@ -486,6 +495,38 @@ export async function mount(container, HubCore) {
     }
   });
 
+  HubCore.on('notas:quick-capture', async (payload) => {
+    if (!payload?.text) return;
+    const formatted = [
+      String(payload.text).trim(),
+      payload.title || payload.sourceUrl
+        ? `\n\n— Fonte: ${[payload.title, payload.sourceUrl].filter(Boolean).join(' · ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('');
+
+    if (local.cryptoKey) {
+      try {
+        await saveEncryptedNote({
+          id: `unote_${Date.now()}`,
+          kind: 'text',
+          title: payload.title ? `Recorte: ${payload.title.slice(0, 60)}` : `Recorte Web (${new Date().toLocaleTimeString('pt-BR')})`,
+          content: formatted,
+          context: payload.context || HubCore.currentContext || 'trabalho',
+          createdAt: new Date().toISOString(),
+        });
+        HubCore.toast('Trecho salvo como Nota Rápida AES-256!', 'success');
+        return;
+      } catch {}
+    }
+
+    local.quickText = formatted;
+    local.quickDrawerOpen = true;
+    await checkMeta();
+    HubCore.toast('Desbloqueie suas notas para gravar o trecho capturado com AES-256.');
+  });
+
   HubCore.on('context:changed', () => {
     if (local.fullModalOpen || local.quickDrawerOpen) {
       renderModals();
@@ -493,4 +534,72 @@ export async function mount(container, HubCore) {
   });
 
   container.innerHTML = '';
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('notas', {
+    maxAudioSeconds: 90,
+    enableDictation: true,
+    defaultNoteContext: 'auto',
+  });
+
+  function render() {
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">📝 Preferências de Notas & Áudios</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Configure gravação de voz, ditado automático pt-BR e ambiente padrão.</p>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="notas-set-open-bm">🔖 Criar Botão de Nota Rápida</button>
+        </div>
+
+        <div class="hub-grid-2">
+          <div>
+            <label for="notas-set-maxsec" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Limite de Gravação de Áudio</label>
+            <select id="notas-set-maxsec" class="field-select">
+              <option value="30" ${Number(cfg.maxAudioSeconds) === 30 ? 'selected' : ''}>30 segundos (Leve)</option>
+              <option value="60" ${Number(cfg.maxAudioSeconds) === 60 ? 'selected' : ''}>60 segundos</option>
+              <option value="90" ${Number(cfg.maxAudioSeconds) === 90 ? 'selected' : ''}>90 segundos (Padrão)</option>
+            </select>
+          </div>
+          <div>
+            <label for="notas-set-ctx" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Ambiente Padrão ao Salvar</label>
+            <select id="notas-set-ctx" class="field-select">
+              <option value="auto" ${cfg.defaultNoteContext === 'auto' ? 'selected' : ''}>🔄 Seguir ambiente ativo</option>
+              <option value="trabalho" ${cfg.defaultNoteContext === 'trabalho' ? 'selected' : ''}>💼 Sempre Trabalho</option>
+              <option value="pessoal" ${cfg.defaultNoteContext === 'pessoal' ? 'selected' : ''}>👤 Sempre Pessoal</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="hub-flex-row" style="font-size:12.5px;font-weight:600;cursor:pointer;">
+          <input id="notas-set-dictation" type="checkbox" ${cfg.enableDictation !== false ? 'checked' : ''} />
+          <span>Ativar ditado automático ao vivo (pt-BR) durante gravação de voz</span>
+        </label>
+
+        <div class="hub-flex-between">
+          <span></span>
+          <button type="button" class="btn btn--primary btn--sm tactile" id="notas-set-save">💾 Salvar Preferências</button>
+        </div>
+      </div>`;
+  }
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#notas-set-open-bm')) {
+      HubCore.openBookmarkletGenerator('note');
+      return;
+    }
+    if (e.target.closest('#notas-set-save')) {
+      cfg = {
+        maxAudioSeconds: Number(document.getElementById('notas-set-maxsec')?.value || 90),
+        defaultNoteContext: document.getElementById('notas-set-ctx')?.value || 'auto',
+        enableDictation: Boolean(document.getElementById('notas-set-dictation')?.checked),
+      };
+      await HubCore.saveModuleSettings('notas', cfg);
+      HubCore.toast('Preferências de Notas & Áudios salvas!', 'success');
+    }
+  };
+
+  render();
 }

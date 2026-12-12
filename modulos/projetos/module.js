@@ -361,10 +361,12 @@ function normalizeProjects(list) {
 }
 
 export async function mount(container, HubCore) {
+  const projDefaults = HubCore.getModuleSettings('projetos', { expandAllByDefault: false });
+
   const local = {
     projects: normalizeProjects(null),
     categories: [...DEFAULT_CATEGORIES],
-    openAccordions: new Set(), // recolhidas por padrão
+    openAccordions: new Set(projDefaults.expandAllByDefault ? DEFAULT_CATEGORIES.map((c) => c.id) : []), // recolhidas por padrão
     selectedProjectId: null,
     activeModalTab: 'geral',
     newProjOpen: false,
@@ -1132,4 +1134,107 @@ export async function mount(container, HubCore) {
       }
     });
   } catch {}
+}
+
+export async function mountSettings(container, HubCore) {
+  let cfg = HubCore.getModuleSettings('projetos', { expandAllByDefault: false });
+  let categories = [...DEFAULT_CATEGORIES];
+
+  try {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+        categories = parsed.categories;
+      }
+    }
+  } catch {}
+
+  function render() {
+    container.innerHTML = `
+      <div class="hub-stack-md">
+        <div class="hub-flex-between">
+          <div>
+            <h3 class="settings-block-title">📂 Central de Projetos & Categorias</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:var(--text-muted);">Gerencie as categorias de projetos no Firestore e o estado inicial das sanfonas.</p>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm tactile" id="proj-set-open-mother">🛡️ Abrir Hub Mãe</button>
+        </div>
+
+        <label class="hub-flex-row" style="font-size:12.5px;font-weight:600;cursor:pointer;">
+          <input id="proj-set-expand" type="checkbox" ${cfg.expandAllByDefault ? 'checked' : ''} />
+          <span>Iniciar categorias de projetos expandidas automaticamente ao abrir o Hub</span>
+        </label>
+
+        <div class="hub-stack-sm">
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Categorias de Projetos (${categories.length})</div>
+          <div class="hub-flex-row">
+            <input id="proj-set-new-cat" type="text" class="field-input" placeholder="Nova categoria (ex: Clientes SaaS, Freelances)" />
+            <button type="button" class="btn btn--primary btn--sm tactile" id="proj-set-add-cat">+ Criar Categoria</button>
+          </div>
+          <div class="tag-chip-list">
+            ${categories
+              .map(
+                (c) => `<span class="tag-chip"><span>📂 ${HubCore.escapeHtml(c.name)}</span>${c.isDefault ? '' : `<button type="button" class="tag-chip-remove" data-del-proj-set-cat="${HubCore.escapeHtml(c.id)}" title="Excluir categoria">✕</button>`}</span>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  async function syncCategoriesToFirestore() {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      const parsed = cached ? JSON.parse(cached) : {};
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ ...parsed, categories }));
+    } catch {}
+    try {
+      await HubCore.setDoc(
+        HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'config'),
+        { categories: HubCore.stripUndefinedDeep(categories), updatedAt: HubCore.serverTimestamp() },
+        { merge: true }
+      );
+    } catch {}
+  }
+
+  container.onchange = async (e) => {
+    if (e.target.id === 'proj-set-expand') {
+      cfg = { ...cfg, expandAllByDefault: Boolean(e.target.checked) };
+      await HubCore.saveModuleSettings('projetos', cfg);
+      HubCore.toast('Preferência de exibição de projetos salva!', 'success');
+    }
+  };
+
+  container.onclick = async (e) => {
+    if (e.target.closest('#proj-set-open-mother')) {
+      HubCore.emit('projetos:open-mother');
+      return;
+    }
+    if (e.target.closest('#proj-set-add-cat')) {
+      const name = (document.getElementById('proj-set-new-cat')?.value || '').trim();
+      if (!name) return;
+      categories.push({ id: `cat_${Date.now()}`, name, subtitle: 'Personalizada', color: 'violet', isDefault: false });
+      await syncCategoriesToFirestore();
+      HubCore.toast(`Categoria "${name}" criada!`, 'success');
+      render();
+      return;
+    }
+    const delId = e.target.closest('[data-del-proj-set-cat]')?.getAttribute('data-del-proj-set-cat');
+    if (delId) {
+      categories = categories.filter((c) => c.id !== delId);
+      await syncCategoriesToFirestore();
+      HubCore.toast('Categoria excluída.');
+      render();
+    }
+  };
+
+  try {
+    const snap = await HubCore.getDoc(HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'config'));
+    if (snap.exists() && Array.isArray(snap.data()?.categories) && snap.data().categories.length > 0) {
+      categories = snap.data().categories;
+    }
+  } catch {}
+
+  render();
 }
