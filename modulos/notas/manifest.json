@@ -1,0 +1,9 @@
+{
+  "id": "notas",
+  "title": "Notas & Áudios",
+  "icon": "file",
+  "group": "ferramenta",
+  "pinnable": false,
+  "context": "ambos",
+  "order": 7
+}

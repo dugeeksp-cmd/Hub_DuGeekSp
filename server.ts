@@ -709,10 +709,18 @@ async function startServer() {
 
   ensureDirectoriesExist();
 
-  // Servir pastas reais de hospedagem
+  // Servir pastas reais de hospedagem e núcleos modulares Plug-and-Play
+  app.use('/core', express.static(path.join(__dirname, 'core')));
+  app.use('/modulos', express.static(path.join(__dirname, 'modulos')));
+  app.use('/src/assets', express.static(path.join(__dirname, 'src/assets')));
   app.use('/tutoriais', express.static(TUTORIAIS_DIR));
   app.use('/sistemas', express.static(SISTEMAS_DIR));
   app.use('/clientes', express.static(CLIENTES_DIR));
+
+  app.get('/REQUISITOS_MODULO_HUB.md', (_req, res) => {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    res.sendFile(path.join(__dirname, 'REQUISITOS_MODULO_HUB.md'));
+  });
 
   // Vitrine Pública
   app.get('/api/hub/public', (_req, res) => {

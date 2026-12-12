@@ -1,0 +1,9 @@
+{
+  "id": "manuais",
+  "title": "Manuais & Guias",
+  "icon": "terminal",
+  "group": "principal",
+  "pinnable": true,
+  "context": "ambos",
+  "order": 4
+}

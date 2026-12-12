@@ -1,0 +1,309 @@
+export async function mount(container, HubCore) {
+  const local = {
+    open: false,
+    scope: HubCore.currentContext === 'pessoal' ? 'pessoal' : 'trabalho', // 'pessoal' | 'trabalho'
+    folder: 'geral',
+    foldersByScope: { pessoal: ['geral'], trabalho: ['geral'] },
+    phpFiles: [],
+    cloudFiles: [],
+    phpUnavailable: false,
+    loading: false,
+    uploading: false,
+    newFolderName: '',
+    error: '',
+  };
+
+  function getModalHost() {
+    return document.getElementById('hub-modal-mounts') || document.body;
+  }
+
+  async function refreshPhpList() {
+    local.loading = true;
+    local.error = '';
+    renderModal();
+
+    const res = await HubCore.listHostFiles();
+    local.loading = false;
+    if (!res.ok) {
+      local.phpUnavailable = Boolean(res.phpUnavailable);
+      if (!local.phpUnavailable) {
+        local.error = res.error || 'Falha ao listar arquivos no servidor.';
+      }
+      local.phpFiles = [];
+    } else {
+      local.phpUnavailable = false;
+      local.phpFiles = Array.isArray(res.files) ? res.files : [];
+      if (res.folders && typeof res.folders === 'object') {
+        local.foldersByScope = {
+          pessoal: Array.isArray(res.folders.pessoal) && res.folders.pessoal.length ? res.folders.pessoal : ['geral'],
+          trabalho: Array.isArray(res.folders.trabalho) && res.folders.trabalho.length ? res.folders.trabalho : ['geral'],
+        };
+      }
+    }
+    renderModal();
+  }
+
+  async function createFolder(nameRaw) {
+    const clean = String(nameRaw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '-');
+    if (!clean) return;
+
+    if (!local.phpUnavailable) {
+      const res = await HubCore.createHostFolder(local.scope, clean);
+      if (res.ok) {
+        local.folder = res.folder || clean;
+        await refreshPhpList();
+        HubCore.toast(`Pasta "${local.folder}" criada!`);
+        return;
+      }
+    }
+
+    if (!local.foldersByScope[local.scope].includes(clean)) {
+      local.foldersByScope[local.scope].push(clean);
+    }
+    local.folder = clean;
+    local.newFolderName = '';
+    renderModal();
+  }
+
+  async function handleFileUpload(file) {
+    if (!file) return;
+    local.uploading = true;
+    local.error = '';
+    renderModal();
+
+    const res = await HubCore.uploadFileToHost(file, local.scope, local.folder);
+    if (res.ok) {
+      local.uploading = false;
+      HubCore.toast(`Arquivo "${file.name}" enviado para ${local.scope}/${local.folder}!`);
+      await refreshPhpList();
+      return;
+    }
+
+    // Fallback Firestore para preview sem PHP (<= 600 KB)
+    if (res.phpUnavailable) {
+      local.phpUnavailable = true;
+      if (file.size > 600_000) {
+        local.uploading = false;
+        local.error = 'No preview Node/GitHub Pages (sem PHP), arquivos anexados na nuvem são limitados a 600 KB. Em ValueHost PHP o limite é 25 MB.';
+        renderModal();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        try {
+          const docId = `ufile_${Date.now()}`;
+          await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.FILES, docId, {
+            name: file.name,
+            scope: local.scope,
+            context: local.scope,
+            folder: local.folder,
+            size: file.size,
+            mime: file.type || 'application/octet-stream',
+            dataUrl: String(reader.result || ''),
+            createdAt: new Date().toISOString(),
+          });
+          local.uploading = false;
+          HubCore.toast(`Arquivo "${file.name}" salvo no Firestore (fallback preview)!`);
+          renderModal();
+        } catch (err) {
+          local.uploading = false;
+          local.error = HubCore.formatFirestoreError(err, HubCore.COLLECTIONS.FILES);
+          renderModal();
+        }
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    local.uploading = false;
+    local.error = res.error || 'Erro ao enviar arquivo.';
+    renderModal();
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function renderModal() {
+    let slot = document.getElementById('arquivos-modal-slot');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.id = 'arquivos-modal-slot';
+      getModalHost().appendChild(slot);
+    }
+
+    if (!local.open) {
+      slot.innerHTML = '';
+      return;
+    }
+
+    const availableFolders = [...new Set(['geral', ...(local.foldersByScope[local.scope] || [])])];
+    if (!availableFolders.includes(local.folder)) {
+      local.folder = availableFolders[0] || 'geral';
+    }
+
+    const activeFiles = [
+      ...local.phpFiles
+        .filter((f) => f.scope === local.scope && f.folder === local.folder)
+        .map((f) => ({ ...f, source: 'php' })),
+      ...local.cloudFiles
+        .filter((f) => (f.scope === local.scope || HubCore.matchesContext(f.context || f.scope, local.scope)) && f.folder === local.folder)
+        .map((f) => ({ ...f, source: 'cloud' })),
+    ];
+
+    slot.innerHTML = `
+      <div class="qg-modal-backdrop" data-close-files-modal role="dialog" aria-modal="true" aria-label="Gerenciador de Arquivos">
+        <div class="qg-modal-card" onclick="event.stopPropagation()">
+          <div class="qg-modal-head">
+            <div>
+              <h3 class="qg-modal-title">📁 Upload & Gerenciador de Arquivos</h3>
+              <p class="qg-modal-subtitle">
+                ${
+                  local.phpUnavailable
+                    ? 'Modo Preview (sem PHP ativo) · Usando Firestore até 600 KB (25 MB na ValueHost PHP)'
+                    : 'Conectado a ./hub_upload_api.php (uploads/pessoal & uploads/trabalho, até 25 MB)'
+                }
+              </p>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm tactile" data-close-files-btn>✕ Fechar</button>
+          </div>
+
+          <div class="qg-modal-body">
+            ${local.error ? `<div class="hub-alert-danger">${HubCore.escapeHtml(local.error)}</div>` : ''}
+
+            <div class="hub-flex-between">
+              <div class="hub-flex-row">
+                <button type="button" class="btn btn--sm tactile ${local.scope === 'pessoal' ? 'btn--primary' : 'btn--secondary'}" data-fscope="pessoal">🏠 Pessoal</button>
+                <button type="button" class="btn btn--sm tactile ${local.scope === 'trabalho' ? 'btn--primary' : 'btn--secondary'}" data-fscope="trabalho">💼 Trabalho</button>
+              </div>
+              <div class="hub-flex-row">
+                <input id="files-new-folder" type="text" class="field-input" style="max-width:170px;min-height:36px;" placeholder="Nova subpasta..." value="${HubCore.escapeHtml(local.newFolderName)}" />
+                <button type="button" class="btn btn--secondary btn--sm tactile" id="files-mkdir-btn">+ Pasta</button>
+              </div>
+            </div>
+
+            <div class="hub-flex-row" style="flex-wrap:wrap;gap:6px;">
+              ${availableFolders
+                .map(
+                  (fld) => `<button type="button" class="btn btn--sm tactile ${local.folder === fld ? 'btn--primary' : 'btn--secondary'}" data-ffolder="${HubCore.escapeHtml(fld)}">📂 ${HubCore.escapeHtml(fld)}</button>`
+                )
+                .join('')}
+            </div>
+
+            <div style="padding:14px;border-radius:14px;border:1.5px dashed var(--brand-blue);background:var(--brand-blue-soft);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div style="font-size:13px;font-weight:600;color:var(--text-primary);">
+                Enviar para <code>uploads/${HubCore.escapeHtml(local.scope)}/${HubCore.escapeHtml(local.folder)}/</code>
+              </div>
+              <label class="btn btn--primary btn--sm tactile" style="cursor:pointer;">
+                ${local.uploading ? 'Enviando...' : '⬆️ Escolher Arquivo'}
+                <input id="files-upload-input" type="file" hidden ${local.uploading ? 'disabled' : ''} />
+              </label>
+            </div>
+
+            <div class="hub-stack-sm">
+              ${
+                local.loading
+                  ? `<div class="hub-empty-box">Carregando arquivos...</div>`
+                  : activeFiles.length === 0
+                    ? `<div class="hub-empty-box">Nenhum arquivo nesta subpasta ainda.</div>`
+                    : activeFiles
+                        .map(
+                          (f) => `
+                        <div class="hub-flex-between" style="padding:10px 12px;border-radius:12px;border:1px solid var(--border-hairline);background:var(--bg-elevated);">
+                          <div style="min-width:0;">
+                            <div style="font-size:13.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${HubCore.escapeHtml(f.name)}</div>
+                            <div style="font-size:11.5px;color:var(--text-muted);">${formatBytes(f.size)} · ${f.source === 'php' ? 'PHP Host' : 'Firestore'}</div>
+                          </div>
+                          <div class="hub-flex-row" style="gap:6px;">
+                            ${
+                              f.source === 'php'
+                                ? `<a href="${HubCore.escapeHtml(f.url)}" target="_blank" rel="noopener noreferrer" class="btn btn--primary btn--sm tactile">Abrir ↗</a>`
+                                : `<a href="${HubCore.escapeHtml(f.dataUrl)}" download="${HubCore.escapeHtml(f.name)}" class="btn btn--primary btn--sm tactile">Baixar ↓</a>`
+                            }
+                            <button type="button" class="btn btn--danger-outline btn--sm tactile" data-del-file="${HubCore.escapeHtml(f.source === 'php' ? f.name : f.id)}" data-file-source="${f.source}">✕</button>
+                          </div>
+                        </div>`
+                        )
+                        .join('')
+              }
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  getModalHost().addEventListener('change', (e) => {
+    if (e.target.id === 'files-upload-input' && e.target.files?.[0]) {
+      void handleFileUpload(e.target.files[0]);
+    }
+  });
+
+  getModalHost().addEventListener('click', async (e) => {
+    const slot = document.getElementById('arquivos-modal-slot');
+    if (!slot || !slot.contains(e.target)) return;
+
+    if (e.target.hasAttribute('data-close-files-modal') || e.target.closest('[data-close-files-btn]')) {
+      local.open = false;
+      renderModal();
+      return;
+    }
+    const scopeBtn = e.target.closest('[data-fscope]');
+    if (scopeBtn) {
+      local.scope = scopeBtn.getAttribute('data-fscope');
+      local.folder = 'geral';
+      renderModal();
+      return;
+    }
+    const folderBtn = e.target.closest('[data-ffolder]');
+    if (folderBtn) {
+      local.folder = folderBtn.getAttribute('data-ffolder');
+      renderModal();
+      return;
+    }
+    if (e.target.closest('#files-mkdir-btn')) {
+      const val = document.getElementById('files-new-folder')?.value || '';
+      await createFolder(val);
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-file]');
+    if (delBtn) {
+      const key = delBtn.getAttribute('data-del-file');
+      const src = delBtn.getAttribute('data-file-source');
+      if (src === 'php') {
+        await HubCore.deleteHostFile(local.scope, local.folder, key);
+        await refreshPhpList();
+      } else {
+        await HubCore.deleteUtilityDoc(HubCore.COLLECTIONS.FILES, key);
+      }
+      HubCore.toast('Arquivo excluído.');
+    }
+  });
+
+  HubCore.on('module:open', ({ id }) => {
+    if (id === 'arquivos') {
+      local.scope = HubCore.currentContext === 'pessoal' ? 'pessoal' : 'trabalho';
+      local.folder = 'geral';
+      local.open = true;
+      void refreshPhpList();
+    }
+  });
+
+  HubCore.on('context:changed', (ctx) => {
+    local.scope = ctx === 'pessoal' ? 'pessoal' : 'trabalho';
+    local.folder = 'geral';
+    if (local.open) renderModal();
+  });
+
+  HubCore.subscribeUtilityCollection(HubCore.COLLECTIONS.FILES, (rows) => {
+    local.cloudFiles = rows.filter((r) => typeof r.name === 'string');
+    if (local.open) renderModal();
+  });
+
+  container.innerHTML = '';
+}

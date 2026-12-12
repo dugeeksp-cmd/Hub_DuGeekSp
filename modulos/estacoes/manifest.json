@@ -1,0 +1,9 @@
+{
+  "id": "estacoes",
+  "title": "Estações de Trabalho",
+  "icon": "monitor",
+  "group": "principal",
+  "pinnable": true,
+  "context": "ambos",
+  "order": 1
+}

@@ -1,0 +1,9 @@
+{
+  "id": "projetos",
+  "title": "Central de Projetos",
+  "icon": "layers",
+  "group": "principal",
+  "pinnable": true,
+  "context": "ambos",
+  "order": 3
+}

@@ -1,0 +1,9 @@
+{
+  "id": "arquivos",
+  "title": "Arquivos & Upload",
+  "icon": "upload",
+  "group": "ferramenta",
+  "pinnable": false,
+  "context": "ambos",
+  "order": 8
+}

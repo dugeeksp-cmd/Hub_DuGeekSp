@@ -1,0 +1,9 @@
+{
+  "id": "cofre",
+  "title": "Cofre & Senhas",
+  "icon": "key",
+  "group": "especial",
+  "pinnable": false,
+  "context": "ambos",
+  "order": 6
+}

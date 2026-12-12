@@ -1,0 +1,9 @@
+{
+  "id": "dominios",
+  "title": "Domínios & Portais FTP",
+  "icon": "globe",
+  "group": "principal",
+  "pinnable": true,
+  "context": "ambos",
+  "order": 5
+}

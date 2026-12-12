@@ -1,0 +1,9 @@
+{
+  "id": "favoritos",
+  "title": "Favoritos",
+  "icon": "star",
+  "group": "principal",
+  "pinnable": true,
+  "context": "ambos",
+  "order": 2
+}

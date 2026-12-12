@@ -6,15 +6,14 @@
     <title>Hub Central DuGeekSP — Estratégia, Design &amp; Desenvolvimento</title>
     <meta
       name="description"
-      content="Hub Central DuGeekSP — Estratégia, Design & Desenvolvimento. Acesso centralizado a projetos, manuais técnicos e domínios."
+      content="Hub Central DuGeekSP — Estratégia, Design & Desenvolvimento. Acesso centralizado modular a estações, favoritos, projetos, manuais técnicos, domínios e cofre AES-256."
     />
     <meta property="og:title" content="Hub Central DuGeekSP — Estratégia, Design & Desenvolvimento" />
     <meta
       property="og:description"
-      content="Hub Central DuGeekSP — Estratégia, Design & Desenvolvimento. Acesso centralizado a projetos, manuais técnicos e domínios."
+      content="Hub Central DuGeekSP — Arquitetura Plug-and-Play com Cloud Firestore SDK v13.5.0."
     />
     <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/jpeg" href="./src/assets/images/dugeeksp_logo_1794973509017.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,9 +21,211 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="./core/theme.css?v=2.4" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <!-- Porta de Entrada (Google Auth + Senha 420933) -->
+    <main id="entry-screen" class="entry-screen" hidden>
+      <div class="entry-wrapper">
+        <header class="hub-header">
+          <div class="brand-centered-logo">
+            <img
+              src="./src/assets/images/dugeeksp_logo_1794973509017.jpg"
+              alt="Logo DuGeekSP"
+            />
+          </div>
+          <h1 class="brand-title-lg">Hub Central <span>DuGeekSP</span></h1>
+          <p class="brand-subtitle-mono">Estratégia · Design · Desenvolvimento</p>
+        </header>
+
+        <section class="entry-panel" aria-label="Acesso ao Hub">
+          <button
+            type="button"
+            id="btn-google-login"
+            class="google-entry-btn tactile"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+            </svg>
+            <span>Entrar com Google</span>
+          </button>
+
+          <div class="entry-divider">ou acesso por senha</div>
+
+          <form id="entry-password-form" class="entry-pwd-form">
+            <div class="entry-pwd-row">
+              <input
+                id="entry-password-input"
+                type="password"
+                class="field-input"
+                placeholder="Digite a senha do Hub..."
+                autocomplete="current-password"
+              />
+              <button type="submit" class="btn btn--primary tactile">Entrar</button>
+            </div>
+          </form>
+
+          <div id="entry-error-box" class="entry-error-box" hidden></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Casca Estrutural Pós-Login (Topbar + Sidebar Retrátil + Área Central Vazia) -->
+    <div id="hub-shell" class="page-shell" hidden>
+      <!-- Cabeçalho Superior -->
+      <header id="topbar" class="inner-topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            id="btn-toggle-sidebar"
+            class="btn btn--secondary btn--icon tactile"
+            aria-label="Alternar barra lateral"
+            aria-expanded="true"
+            title="Recolher / Expandir menu lateral"
+          ></button>
+
+          <div class="brand-compact">
+            <div class="brand-compact-avatar">
+              <img
+                src="./src/assets/images/dugeeksp_logo_1794973509017.jpg"
+                alt="Logo DuGeekSP"
+              />
+            </div>
+            <div class="brand-compact-text">
+              <div class="brand-compact-title">
+                Hub Central <span>DuGeekSP</span>
+              </div>
+              <div class="brand-compact-sub">
+                Arquitetura Modular · Firestore hub-dugeeksp
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            id="btn-hub-version"
+            class="version-chip tactile"
+            title="Abrir Ficha Técnica do Hub Mãe"
+          >
+            v.2.4
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <div
+            id="firebase-status-pill"
+            class="firebase-pill is-checking"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="firebase-pill-dot" aria-hidden="true"></span>
+            <span class="firebase-pill-text">Conectando...</span>
+          </div>
+
+          <button
+            type="button"
+            id="btn-theme-toggle"
+            class="btn btn--secondary btn--sm tactile"
+            aria-label="Alternar Tema Claro/Escuro"
+          ></button>
+
+          <button
+            type="button"
+            id="btn-context-toggle"
+            class="context-pill is-trabalho tactile"
+            aria-pressed="false"
+            title="Alternar ambiente Trabalho / Pessoal"
+          >
+            <span class="context-pill__icon" aria-hidden="true">💼</span>
+            <span class="context-pill__label">Trabalho</span>
+            <span class="context-pill__swap" aria-hidden="true">⇄</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-logout"
+            class="btn btn--danger-outline btn--sm tactile"
+            title="Sair do Hub"
+          >
+            Sair
+          </button>
+        </div>
+      </header>
+
+      <!-- Banner Condicional de Falha do Firestore (Oculto quando conectado) -->
+      <div
+        id="firestore-error-banner"
+        class="chat-db-status"
+        role="alert"
+        hidden
+      >
+        <div class="hub-flex-row" style="flex:1 1 240px;">
+          <span class="chat-db-status__dot" aria-hidden="true"></span>
+          <div class="chat-db-status__texts">
+            <strong id="firestore-banner-title">Falha na Conexão com o Firestore</strong>
+            <span id="firestore-banner-detail" class="chat-db-status__detail"></span>
+          </div>
+        </div>
+        <button
+          type="button"
+          id="btn-test-firestore"
+          class="btn btn--secondary btn--sm tactile"
+        >
+          Testar Reconexão
+        </button>
+      </div>
+
+      <!-- Layout Principal: Sidebar Retrátil + Área Central Injetada -->
+      <div class="hub-workspace-layout">
+        <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop"></aside>
+        <div id="hub-mobile-drawer" class="mobile-drawer-backdrop" hidden></div>
+
+        <!-- Área Central Vazia: Módulos Plug-and-Play são montados aqui pelo core/hub-loader.js -->
+        <main id="hub-main-stage" class="hub-main-stage" aria-live="polite">
+          <div class="panel-card hub-empty-box">
+            Carregando módulos do Hub Central DuGeekSP...
+          </div>
+        </main>
+      </div>
+
+      <!-- Rodapé Global -->
+      <footer id="hub-footer" class="hub-footer">
+        <div>
+          <strong>Hub Central DuGeekSP <span id="hub-footer-version">v.2.4</span></strong> — Arquitetura Modular Plug-and-Play (Cloud Firestore SDK v13.5.0)
+        </div>
+        <div id="footer-last-sync" class="font-mono">v.2.4 · Sincronizando...</div>
+      </footer>
+
+      <!-- Botões Flutuantes (Upload + Nota Rápida) -->
+      <div class="hub-floating-bar" aria-label="Atalhos rápidos flutuantes">
+        <button
+          type="button"
+          id="btn-float-upload"
+          class="hub-float-btn is-secondary tactile"
+          title="Abrir Gerenciador de Arquivos e Upload"
+        >
+          <span>📁</span>
+          <span>Upload</span>
+        </button>
+        <button
+          type="button"
+          id="btn-float-quick-note"
+          class="hub-float-btn tactile"
+          title="Abrir Nota Rápida AES-256"
+        >
+          <span>📝</span>
+          <span>+ Nota Rápida</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Container para modais independentes dos módulos -->
+    <div id="hub-modal-mounts"></div>
+
+    <!-- Núcleo ES Modules (apenas caminhos relativos ./ com anti-cache v=2.4) -->
+    <script type="module" src="./core/hub-loader.js?v=2.4"></script>
   </body>
 </html>
