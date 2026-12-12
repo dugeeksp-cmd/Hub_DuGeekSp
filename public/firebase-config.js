@@ -48,6 +48,7 @@ export const UTILITIES_SITES_COLLECTION = 'utilitarios_sites';
 export const UTILITIES_CATEGORIES_COLLECTION = 'utilitarios_categorias';
 export const UTILITIES_NOTES_COLLECTION = 'utilitarios_notas';
 export const UTILITIES_AGENTS_COLLECTION = 'utilitarios_agentes';
+export const UTILITIES_STATIONS_COLLECTION = 'utilitarios_estacoes';
 
 const OperationType = {
   CREATE: 'create',

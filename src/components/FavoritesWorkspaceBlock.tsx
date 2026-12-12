@@ -103,6 +103,7 @@ export const FavoritesWorkspaceBlock: React.FC<FavoritesWorkspaceBlockProps> = (
   const [firestoreError, setFirestoreError] = useState('');
 
   const [selectedCatId, setSelectedCatId] = useState<string>('all');
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [agentsExpanded, setAgentsExpanded] = useState(false);
 
@@ -443,14 +444,17 @@ export const FavoritesWorkspaceBlock: React.FC<FavoritesWorkspaceBlockProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-4 h-4 text-[#64748b] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex-1 sm:w-64">
+            <Search
+              className="w-4 h-4 text-[#64748b] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Filtrar links..."
-              className="field-input pl-9 text-xs sm:text-sm min-h-[40px]"
+              className="field-input pl-10 text-xs sm:text-sm min-h-[42px]"
               aria-label="Filtrar links favoritos"
             />
           </div>
@@ -458,7 +462,7 @@ export const FavoritesWorkspaceBlock: React.FC<FavoritesWorkspaceBlockProps> = (
           <button
             type="button"
             onClick={() => setShowBookmarkletModal(true)}
-            className="btn btn--secondary tactile min-h-[40px] px-3 text-xs shrink-0"
+            className="btn btn--secondary tactile min-h-[42px] px-3 text-xs shrink-0"
             title="Capturar site aberto com 1 clique pela barra de favoritos"
           >
             <Bookmark className="w-3.5 h-3.5 text-[#f59e0b] shrink-0" />
@@ -469,7 +473,7 @@ export const FavoritesWorkspaceBlock: React.FC<FavoritesWorkspaceBlockProps> = (
             <button
               type="button"
               onClick={onExitEditLinksMode}
-              className="btn btn--danger-outline tactile min-h-[40px] px-3 text-xs shrink-0"
+              className="btn btn--danger-outline tactile min-h-[42px] px-3 text-xs shrink-0"
             >
               <Check className="w-3.5 h-3.5 shrink-0" />
               <span>Concluir Edição</span>
@@ -488,46 +492,85 @@ export const FavoritesWorkspaceBlock: React.FC<FavoritesWorkspaceBlockProps> = (
         </div>
       )}
 
-      {/* Pílulas de filtro por categoria */}
-      <div
-        className="flex items-center gap-1.5 flex-wrap"
-        role="tablist"
-        aria-label="Categorias de links favoritos"
-      >
+      {/* Botão Largo/Destacado em Sanfona: Filtrar por Categorias (recolhido por padrão) */}
+      <div className="rounded-[14px] border border-[#dde5f0] bg-[#f8fafc] overflow-hidden">
         <button
           type="button"
-          role="tab"
-          aria-selected={selectedCatId === 'all'}
-          onClick={() => setSelectedCatId('all')}
-          className={`tactile min-h-[36px] px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-            selectedCatId === 'all'
-              ? 'border-[#2563eb] bg-[#eff6ff] text-[#1e3a8a]'
-              : 'border-[#dde5f0] bg-[#f8fafc] text-[#475569] hover:border-[#c5d2e3]'
+          onClick={() => setCategoriesExpanded((prev) => !prev)}
+          aria-expanded={categoriesExpanded}
+          className={`tactile w-full min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 border-none text-left cursor-pointer transition-colors ${
+            categoriesExpanded || selectedCatId !== 'all'
+              ? 'bg-[#eff6ff] text-[#1e3a8a]'
+              : 'bg-transparent hover:bg-[#eef2f8] text-[#0f172a]'
           }`}
         >
-          Todas <span className="font-mono tabular-nums ml-1">({sites.length})</span>
+          <span className="flex items-center gap-2.5 min-w-0 font-display text-sm font-bold">
+            <Search className="w-4 h-4 text-[#2563eb] shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              Filtrar por Categorias
+              {selectedCatId !== 'all' && categoryNameById.has(selectedCatId) && (
+                <span className="ml-2 font-mono text-xs text-[#2563eb]">
+                  · {categoryNameById.get(selectedCatId)}
+                </span>
+              )}
+            </span>
+          </span>
+
+          <span className="flex items-center gap-2 shrink-0">
+            <span className="font-mono text-xs font-semibold text-[#64748b] tabular-nums">
+              {categories.length} categorias
+            </span>
+            <ChevronDown
+              className={`w-4 h-4 text-[#2563eb] shrink-0 transition-transform duration-200 ${
+                categoriesExpanded ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </span>
         </button>
 
-        {categories.map((cat) => {
-          const count = countByCategory.get(cat.id) || 0;
-          const active = selectedCatId === cat.id;
-          return (
+        {categoriesExpanded && (
+          <div
+            className="p-3 border-t border-[#dde5f0] bg-white flex items-center gap-2 flex-wrap"
+            role="tablist"
+            aria-label="Categorias de links favoritos"
+          >
             <button
-              key={cat.id}
               type="button"
               role="tab"
-              aria-selected={active}
-              onClick={() => setSelectedCatId(cat.id)}
-              className={`tactile min-h-[36px] px-3 py-1 rounded-full border text-xs font-bold cursor-pointer ${
-                active
+              aria-selected={selectedCatId === 'all'}
+              onClick={() => setSelectedCatId('all')}
+              className={`tactile min-h-[40px] px-3.5 py-1.5 rounded-[10px] border text-xs font-bold cursor-pointer ${
+                selectedCatId === 'all'
                   ? 'border-[#2563eb] bg-[#eff6ff] text-[#1e3a8a]'
                   : 'border-[#dde5f0] bg-[#f8fafc] text-[#475569] hover:border-[#c5d2e3]'
               }`}
             >
-              {cat.name} <span className="font-mono tabular-nums ml-1">({count})</span>
+              Todas <span className="font-mono tabular-nums ml-1">({sites.length})</span>
             </button>
-          );
-        })}
+
+            {categories.map((cat) => {
+              const count = countByCategory.get(cat.id) || 0;
+              const active = selectedCatId === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedCatId(cat.id)}
+                  className={`tactile min-h-[40px] px-3.5 py-1.5 rounded-[10px] border text-xs font-bold cursor-pointer ${
+                    active
+                      ? 'border-[#2563eb] bg-[#eff6ff] text-[#1e3a8a]'
+                      : 'border-[#dde5f0] bg-[#f8fafc] text-[#475569] hover:border-[#c5d2e3]'
+                  }`}
+                >
+                  {cat.name} <span className="font-mono tabular-nums ml-1">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Grade principal: 1º Card Destacado (Agentes de IA) + Demais Links Favoritos */}

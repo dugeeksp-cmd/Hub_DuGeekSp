@@ -22,6 +22,7 @@ import { EntryScreen } from './components/EntryScreen';
 import { TopBar } from './components/TopBar';
 import { FirestoreStatusBanner } from './components/FirestoreStatusBanner';
 import { HubSidebar } from './components/HubSidebar';
+import { WorkstationsBar } from './components/WorkstationsBar';
 import { FavoritesWorkspaceBlock } from './components/FavoritesWorkspaceBlock';
 import { AiStudioBlock } from './components/AiStudioBlock';
 import { ManualsBlock, type ManualLobbyTheme } from './components/ManualsBlock';
@@ -74,6 +75,7 @@ export default function App() {
   const [editLinksMode, setEditLinksMode] = useState(false);
   const [addSiteSignal, setAddSiteSignal] = useState(0);
   const [categoriesSignal, setCategoriesSignal] = useState(0);
+  const [addStationSignal, setAddStationSignal] = useState(0);
   const [addAgentSignal, setAddAgentSignal] = useState(0);
 
   // Modais globais acionados pela Sidebar / Atalhos
@@ -348,6 +350,7 @@ export default function App() {
                 onToggleEditLinksMode={() => setEditLinksMode((v) => !v)}
                 onOpenAddSiteModal={() => setAddSiteSignal((n) => n + 1)}
                 onOpenCategoriesModal={() => setCategoriesSignal((n) => n + 1)}
+                onOpenAddStationModal={() => setAddStationSignal((n) => n + 1)}
                 onOpenAddAgentModal={() => setAddAgentSignal((n) => n + 1)}
                 onOpenSearchModal={() => setShowAdvancedSearch(true)}
                 onOpenVaultModal={() => setShowVaultModal(true)}
@@ -355,6 +358,11 @@ export default function App() {
               />
 
               <main className="flex-1 min-w-0 w-full space-y-4">
+                <WorkstationsBar
+                  addStationSignal={addStationSignal}
+                  onNotify={notify}
+                />
+
                 <FavoritesWorkspaceBlock
                   editLinksMode={editLinksMode}
                   onExitEditLinksMode={() => setEditLinksMode(false)}

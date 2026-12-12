@@ -48,7 +48,8 @@ export type UtilityCollectionName =
   | 'utilitarios_sites'
   | 'utilitarios_categorias'
   | 'utilitarios_notas'
-  | 'utilitarios_agentes';
+  | 'utilitarios_agentes'
+  | 'utilitarios_estacoes';
 
 export interface FirebaseConfigModule {
   firebaseConfig: Record<string, string>;

@@ -299,6 +299,18 @@ pre {
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 
+.field-input.pl-9 {
+  padding-left: 38px;
+}
+
+.field-input.pl-10 {
+  padding-left: 42px;
+}
+
+.field-input.pl-11 {
+  padding-left: 46px;
+}
+
 .field-textarea {
   min-height: 112px;
   resize: vertical;

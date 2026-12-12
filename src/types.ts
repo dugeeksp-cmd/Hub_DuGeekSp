@@ -259,3 +259,22 @@ export interface VaultPendingBookmarkletPayload {
 
 export type SearchEngineKey = 'google' | 'bing' | 'yandex';
 
+export type WorkstationBrowserKey = 'chrome' | 'edge' | 'brave' | 'firefox' | 'other';
+
+export interface WorkstationLinkItem {
+  id: string;
+  title: string;
+  url: string;
+  domain: string;
+}
+
+export interface WorkstationEntry {
+  id: string;
+  name: string;
+  browserKey: WorkstationBrowserKey;
+  customBrowserName?: string;
+  useEdgeProtocol?: boolean;
+  links: WorkstationLinkItem[];
+  createdAt: string;
+  updatedAt: string;
+}

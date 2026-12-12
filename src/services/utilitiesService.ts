@@ -4,6 +4,9 @@ import type {
   VaultCategory,
   VaultNote,
   VaultSite,
+  WorkstationBrowserKey,
+  WorkstationEntry,
+  WorkstationLinkItem,
 } from '../types';
 import {
   getLastFirebaseBridgeError,
@@ -351,6 +354,121 @@ export const AgentsService = {
       await bridge.deleteUtilityDocInFirestore('utilitarios_agentes', agentId);
     } catch (err) {
       throw new Error(formatUtilityFirestoreError(err, 'utilitarios_agentes'));
+    }
+  },
+};
+
+function normalizeBrowserKey(raw: unknown): WorkstationBrowserKey {
+  const val = typeof raw === 'string' ? raw.toLowerCase() : '';
+  if (val === 'chrome' || val === 'edge' || val === 'brave' || val === 'firefox') {
+    return val;
+  }
+  return 'other';
+}
+
+export const WorkstationsService = {
+  buildLinkItem(rawUrl: string, customTitle?: string): WorkstationLinkItem | null {
+    const checked = sanitizeExternalSiteUrl(rawUrl);
+    if (!checked.valid) return null;
+    return {
+      id: `wslink_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      title: (customTitle || '').trim() || checked.suggestedTitle,
+      url: checked.url,
+      domain: checked.domain,
+    };
+  },
+
+  subscribeStations(
+    onStations: (stations: WorkstationEntry[]) => void,
+    onError?: (message: string) => void
+  ): () => void {
+    let active = true;
+    let unsub = () => {};
+
+    void loadFirebaseBridge().then((bridge) => {
+      if (!active) return;
+      if (!bridge || typeof bridge.subscribeUtilityCollectionInFirestore !== 'function') {
+        onError?.(
+          getLastFirebaseBridgeError() ||
+            'Módulo firebase-config.js indisponível para utilitarios_estacoes.'
+        );
+        return;
+      }
+
+      unsub = bridge.subscribeUtilityCollectionInFirestore(
+        'utilitarios_estacoes',
+        (rows) => {
+          const parsed: WorkstationEntry[] = rows
+            .filter((r) => typeof r.name === 'string' && r.name.trim().length > 0)
+            .map((r) => {
+              const rawLinks = Array.isArray(r.links) ? r.links : [];
+              const links: WorkstationLinkItem[] = rawLinks
+                .filter((l): l is Record<string, unknown> => Boolean(l && typeof l === 'object'))
+                .map((l, idx) => ({
+                  id: String(l.id || `wslink_${idx}`),
+                  title: String(l.title || l.domain || 'Link'),
+                  url: String(l.url || ''),
+                  domain: String(l.domain || ''),
+                }))
+                .filter((l) => l.url.length > 0);
+
+              return {
+                id: r.id,
+                name: String(r.name),
+                browserKey: normalizeBrowserKey(r.browserKey),
+                customBrowserName:
+                  typeof r.customBrowserName === 'string' ? r.customBrowserName : undefined,
+                useEdgeProtocol: Boolean(r.useEdgeProtocol),
+                links,
+                createdAt: String(r.createdAt || ''),
+                updatedAt: String(r.updatedAtIso || r.createdAt || ''),
+              };
+            })
+            .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+          onStations(parsed);
+        },
+        (err) => {
+          onError?.(formatUtilityFirestoreError(err, 'utilitarios_estacoes'));
+        }
+      );
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  },
+
+  async saveStation(station: WorkstationEntry): Promise<void> {
+    const bridge = await loadFirebaseBridge();
+    if (!bridge) {
+      throw new Error(getLastFirebaseBridgeError() || 'Firebase indisponível.');
+    }
+    try {
+      await bridge.upsertUtilityDocInFirestore('utilitarios_estacoes', station.id, {
+        name: station.name,
+        browserKey: station.browserKey,
+        customBrowserName: station.customBrowserName || '',
+        useEdgeProtocol: Boolean(station.useEdgeProtocol),
+        links: station.links,
+        createdAt: station.createdAt,
+        updatedAtIso: station.updatedAt,
+      });
+    } catch (err) {
+      throw new Error(formatUtilityFirestoreError(err, 'utilitarios_estacoes'));
+    }
+  },
+
+  async deleteStation(stationId: string): Promise<void> {
+    const bridge = await loadFirebaseBridge();
+    if (!bridge) {
+      throw new Error(getLastFirebaseBridgeError() || 'Firebase indisponível.');
+    }
+    try {
+      await bridge.deleteUtilityDocInFirestore('utilitarios_estacoes', stationId);
+    } catch (err) {
+      throw new Error(formatUtilityFirestoreError(err, 'utilitarios_estacoes'));
     }
   },
 };

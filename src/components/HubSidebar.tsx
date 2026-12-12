@@ -5,6 +5,7 @@ import {
   FileText,
   FolderPlus,
   KeyRound,
+  Monitor,
   Pencil,
   Plus,
   Search,
@@ -16,6 +17,7 @@ interface HubSidebarProps {
   onToggleEditLinksMode: () => void;
   onOpenAddSiteModal: () => void;
   onOpenCategoriesModal: () => void;
+  onOpenAddStationModal: () => void;
   onOpenAddAgentModal: () => void;
   onOpenSearchModal: () => void;
   onOpenVaultModal: () => void;
@@ -27,6 +29,7 @@ export const HubSidebar: React.FC<HubSidebarProps> = ({
   onToggleEditLinksMode,
   onOpenAddSiteModal,
   onOpenCategoriesModal,
+  onOpenAddStationModal,
   onOpenAddAgentModal,
   onOpenSearchModal,
   onOpenVaultModal,
@@ -106,7 +109,17 @@ export const HubSidebar: React.FC<HubSidebarProps> = ({
           )}
         </div>
 
-        {/* 2. 🤖 Cadastrar Agente de IA */}
+        {/* 2. 🖥️ Cadastrar Estação */}
+        <button
+          type="button"
+          onClick={onOpenAddStationModal}
+          className="tactile w-full min-h-[46px] px-3.5 py-2.5 rounded-[12px] border border-transparent bg-transparent hover:bg-[#eef2f8] text-left font-display text-sm font-bold text-[#0f172a] flex items-center gap-2.5 cursor-pointer"
+        >
+          <Monitor className="w-4 h-4 text-[#2563eb] shrink-0" aria-hidden="true" />
+          <span className="truncate">Cadastrar Estação</span>
+        </button>
+
+        {/* 3. 🤖 Cadastrar Agente de IA */}
         <button
           type="button"
           onClick={onOpenAddAgentModal}
