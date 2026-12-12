@@ -1,4 +1,4 @@
-import { APP_VERSION, HubCore } from './firebase-service.js?v=2.6';
+import { APP_VERSION, HubCore } from './firebase-service.js?v=2.7';
 
 const ASSET_VERSION = APP_VERSION;
 const THEME_STORAGE_KEY = 'dugeeksp_hub_theme';
@@ -34,6 +34,7 @@ const ICON_MAP = {
   moon: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
   panelOpen: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>`,
   panelClose: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>`,
+  clipboard: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>`,
 };
 
 const ICON_CHOICES = [
@@ -108,6 +109,28 @@ const state = {
   // Receptor Automático de Bookmarklet
   quickActionModal: null,
   quickCapturingScreen: false,
+  // Paleta de Comandos Global (Ctrl+K)
+  cmdPaletteOpen: false,
+  cmdQuery: '',
+  cmdSelectedIdx: 0,
+  cmdLoading: false,
+  cmdSnapshotData: null,
+  // Área de Transferência Rápida (PC <-> Celular)
+  clipboardModalOpen: false,
+  clipboardItems: [],
+  clipboardDraft: '',
+  clipboardContext: 'auto',
+  clipboardSending: false,
+  clipboardUnsub: null,
+  // Rastreador HCD, Mini-Changelog & Backup JSON
+  hcdChatName: 'AI_STUDIO',
+  changelogEntries: [],
+  changelogLoading: false,
+  changelogLoaded: false,
+  changelogDraftVersion: APP_VERSION,
+  changelogDraftChat: 'AI_STUDIO',
+  changelogDraftSummary: '',
+  exportingBackup: false,
   reloadNonce: 0,
   syncStatus: {
     state: 'syncing',
@@ -512,11 +535,16 @@ function renderSidebarNavMarkup(isMobile = false) {
             ? `<button type="button" class="sidebar-btn tactile" data-action="open-new-agent" title="Cadastrar Agente de IA">
                 <span class="sidebar-btn-main">${ICON_MAP.bot}<span class="sidebar-btn-label">Cadastrar Agente de IA</span></span>
               </button>
-              <button type="button" class="sidebar-btn tactile" data-action="open-search" title="Busca Rápida (Ctrl+K)">
-                <span class="sidebar-btn-main">${ICON_MAP.search}<span class="sidebar-btn-label">Busca Rápida</span></span>
+              <button type="button" class="sidebar-btn tactile" data-action="open-search" title="Busca Rápida Global (Ctrl+K)">
+                <span class="sidebar-btn-main">${ICON_MAP.search}<span class="sidebar-btn-label">Busca Rápida (Ctrl+K)</span></span>
               </button>`
-            : ''
+            : `<button type="button" class="sidebar-btn tactile" data-action="open-search" title="Busca Rápida Global (Ctrl+K)">
+                <span class="sidebar-btn-main">${ICON_MAP.search}<span class="sidebar-btn-label">Busca Rápida (Ctrl+K)</span></span>
+              </button>`
         }
+        <button type="button" class="sidebar-btn tactile" data-action="open-clipboard" title="Inbox / Área de Transferência PC ↔ Celular">
+          <span class="sidebar-btn-main">${ICON_MAP.clipboard}<span class="sidebar-btn-label">Área de Transferência</span></span>
+        </button>
 
         ${
           ferramentas.length + especiais.length > 0
@@ -686,8 +714,69 @@ function openSettingsCenter(view = 'home', moduleId = null) {
   state.settingsView = view;
   state.settingsModuleId = moduleId;
   state.zipFeedback = null;
+  if (!state.changelogLoaded && !state.changelogLoading) {
+    void loadChangelogData();
+  }
   renderSidebars();
   applyStageVisibilityAndOrder();
+}
+
+function buildHcdTag(chatName = state.hcdChatName) {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  const cleanChat = String(chatName || 'AI_STUDIO').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  return `{HCD#${cleanChat}/${dd}${mm}${yy}.${hh}:${min}}`;
+}
+
+async function loadChangelogData() {
+  state.changelogLoading = true;
+  try {
+    const data = await HubCore.loadChangelogFromFirestore();
+    state.changelogEntries = Array.isArray(data?.entries) ? data.entries : [];
+    state.changelogLoaded = true;
+  } catch {
+    state.changelogEntries = [];
+  } finally {
+    state.changelogLoading = false;
+    if (state.settingsOpen && state.settingsView === 'home') {
+      void renderSettingsCenter();
+    }
+  }
+}
+
+async function handleExportFullBackup() {
+  if (state.exportingBackup) return;
+  state.exportingBackup = true;
+  if (state.settingsOpen) void renderSettingsCenter();
+  try {
+    const payload = await HubCore.exportFullFirestoreBackup();
+    const json = JSON.stringify(payload, null, 2);
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const fileName = `backup_hub_dugeeksp_${y}-${m}-${d}.json`;
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    HubCore.toast(`Backup "${fileName}" exportado com sucesso!`, 'success');
+  } catch (err) {
+    HubCore.toast(`Erro ao gerar backup: ${err instanceof Error ? err.message : String(err)}`, 'error');
+  } finally {
+    state.exportingBackup = false;
+    if (state.settingsOpen) void renderSettingsCenter();
+  }
 }
 
 function closeSettingsCenter() {
@@ -982,6 +1071,80 @@ async function renderSettingsCenter() {
             </div>
           </div>
         </div>
+
+        <!-- A.5: Rastreador HCD, Mini-Changelog & Backup Completo JSON -->
+        <div class="hub-grid-2">
+          <div class="bm-step-card">
+            <div class="hub-flex-between">
+              <div class="font-display" style="font-size:14.5px;font-weight:700;">🏷️ Rastreador de Chats & Histórico de Versões (HCD)</div>
+              <span class="status-badge status-badge--master">sistema_config</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);">Gere etiquetas padronizadas <code>{HCD#CHAT/DATA}</code> para rastrear alterações entre IAs e manter o mini-changelog no Firestore.</div>
+            <div class="hub-flex-row" style="gap:8px;flex-wrap:wrap;">
+              <select id="cfg-hcd-chat" class="field-select" style="flex:1 1 180px;">
+                ${['AI_STUDIO', 'GEMINI_ARQUITETO', 'GEMINI_UX_UI', 'NOTEBOOK_LM']
+                  .map((opt) => `<option value="${opt}" ${state.hcdChatName === opt ? 'selected' : ''}>${opt}</option>`)
+                  .join('')}
+              </select>
+              <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-hcd-refresh-btn" title="Atualizar data/hora">↻ Hora</button>
+              <button type="button" class="btn btn--primary btn--sm tactile" id="cfg-hcd-copy-btn">📋 Copiar Tag</button>
+            </div>
+            <div id="cfg-hcd-preview" class="hcd-tag-preview">${HubCore.escapeHtml(buildHcdTag(state.hcdChatName))}</div>
+
+            <div style="border-top:1px solid var(--border-hairline);padding-top:10px;margin-top:4px;" class="hub-stack-sm">
+              <div class="hub-flex-between">
+                <strong style="font-size:12px;">Mini-Changelog & Validação</strong>
+                <span style="font-size:11px;color:var(--text-muted);">${state.changelogEntries.length} registros</span>
+              </div>
+              <div class="hub-flex-row" style="gap:6px;flex-wrap:wrap;">
+                <input id="cfg-chg-version" type="text" class="field-input" style="max-width:82px;" placeholder="2.7" value="${HubCore.escapeHtml(state.changelogDraftVersion)}" />
+                <input id="cfg-chg-summary" type="text" class="field-input" style="flex:1 1 180px;" placeholder="Resumo da entrega ou validação..." value="${HubCore.escapeHtml(state.changelogDraftSummary)}" />
+                <button type="button" class="btn btn--secondary btn--sm tactile" id="cfg-chg-add-btn">+ Registrar</button>
+              </div>
+              <div class="hub-stack-sm" style="max-height:200px;overflow-y:auto;">
+                ${
+                  state.changelogLoading
+                    ? `<div style="font-size:12px;color:var(--text-muted);">Carregando changelog do Firestore...</div>`
+                    : state.changelogEntries.length === 0
+                      ? `<div style="font-size:12px;color:var(--text-muted);">Nenhum registro no changelog ainda.</div>`
+                      : state.changelogEntries
+                          .slice(0, 6)
+                          .map(
+                            (entry) => `
+                          <label class="checklist-item-row ${entry.validated ? 'is-done' : ''}" style="justify-content:space-between;">
+                            <span class="hub-flex-row" style="gap:8px;min-width:0;flex:1;">
+                              <input type="checkbox" data-toggle-changelog-check="${HubCore.escapeHtml(entry.id)}" ${entry.validated ? 'checked' : ''} />
+                              <span style="min-width:0;">
+                                <strong>v.${HubCore.escapeHtml(entry.version)}</strong>
+                                <code style="font-size:10.5px;margin:0 4px;">${HubCore.escapeHtml(entry.hcdTag || '')}</code>
+                                <span>${HubCore.escapeHtml(entry.summary || '')}</span>
+                              </span>
+                            </span>
+                            <button type="button" class="tag-chip-remove" data-del-changelog="${HubCore.escapeHtml(entry.id)}" title="Remover registro">✕</button>
+                          </label>`
+                          )
+                          .join('')
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="bm-step-card">
+            <div class="hub-flex-between">
+              <div class="font-display" style="font-size:14.5px;font-weight:700;">📦 Backup Completo do Banco Firestore</div>
+              <span class="status-badge status-badge--active">1 Clique</span>
+            </div>
+            <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+              Varre todas as coleções ativas do Hub (<code>hub_central</code>, <code>sistema_config</code>, <code>cofres</code>, favoritos, estações, agentes, notas, arquivos e área de transferência) e gera um snapshot <code>.json</code> completo para cópia de segurança offline.
+            </p>
+            <div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <span class="font-mono" style="font-size:11px;color:var(--text-muted);">backup_hub_dugeeksp_AAAA-MM-DD.json</span>
+              <button type="button" class="btn btn--primary tactile" id="cfg-export-backup-btn" ${state.exportingBackup ? 'disabled' : ''}>
+                ${state.exportingBackup ? '⏳ Exportando coleções...' : '📦 Exportar Backup Completo (.json)'}
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- BLOCO B: Configurações Específicas por Módulo -->
@@ -1237,6 +1400,61 @@ function setupSettingsStageDelegation() {
 
     if (e.target.closest('#bm-copy-href-btn')) {
       await HubCore.copyText(buildBookmarkletHref(state.bmType, state.bmDefaultContext), 'Código do favorito');
+      return;
+    }
+
+    // Rastreador HCD, Mini-Changelog & Backup Completo
+    if (e.target.closest('#cfg-hcd-refresh-btn')) {
+      const prevEl = document.getElementById('cfg-hcd-preview');
+      if (prevEl) prevEl.textContent = buildHcdTag(state.hcdChatName);
+      return;
+    }
+
+    if (e.target.closest('#cfg-hcd-copy-btn')) {
+      const tag = buildHcdTag(state.hcdChatName);
+      const prevEl = document.getElementById('cfg-hcd-preview');
+      if (prevEl) prevEl.textContent = tag;
+      await HubCore.copyText(tag, 'Tag HCD');
+      return;
+    }
+
+    if (e.target.closest('#cfg-chg-add-btn')) {
+      const ver = (document.getElementById('cfg-chg-version')?.value || APP_VERSION).trim();
+      const summary = (document.getElementById('cfg-chg-summary')?.value || '').trim();
+      if (!summary) {
+        HubCore.toast('Informe um resumo para registrar no Mini-Changelog.');
+        return;
+      }
+      const nextEntries = [
+        {
+          id: `chg_${Date.now()}`,
+          version: ver || APP_VERSION,
+          hcdTag: buildHcdTag(state.hcdChatName),
+          summary,
+          validated: true,
+          createdAt: new Date().toISOString(),
+        },
+        ...state.changelogEntries,
+      ];
+      state.changelogEntries = nextEntries;
+      state.changelogDraftSummary = '';
+      await HubCore.saveChangelogToFirestore(nextEntries);
+      HubCore.toast('Versão registrada no Mini-Changelog!', 'success');
+      await renderSettingsCenter();
+      return;
+    }
+
+    const delChgBtn = e.target.closest('[data-del-changelog]');
+    if (delChgBtn) {
+      const cid = delChgBtn.getAttribute('data-del-changelog');
+      state.changelogEntries = state.changelogEntries.filter((it) => it.id !== cid);
+      await HubCore.saveChangelogToFirestore(state.changelogEntries);
+      await renderSettingsCenter();
+      return;
+    }
+
+    if (e.target.closest('#cfg-export-backup-btn')) {
+      await handleExportFullBackup();
     }
   });
 
@@ -1248,6 +1466,10 @@ function setupSettingsStageDelegation() {
       state.newGlobalTag = e.target.value;
     } else if (e.target.id === 'cfg-new-upload-cat') {
       state.newUploadCat = e.target.value;
+    } else if (e.target.id === 'cfg-chg-version') {
+      state.changelogDraftVersion = e.target.value;
+    } else if (e.target.id === 'cfg-chg-summary') {
+      state.changelogDraftSummary = e.target.value;
     } else if (e.target.id === 'bm-label-input') {
       state.bmLabel = e.target.value;
       const linkEl = document.getElementById('bm-draggable-link');
@@ -1270,6 +1492,22 @@ function setupSettingsStageDelegation() {
     }
     if (e.target.id === 'cfg-zip-context') {
       state.zipContext = normalizeModuleScope(e.target.value);
+      return;
+    }
+    if (e.target.id === 'cfg-hcd-chat') {
+      state.hcdChatName = e.target.value || 'AI_STUDIO';
+      const prevEl = document.getElementById('cfg-hcd-preview');
+      if (prevEl) prevEl.textContent = buildHcdTag(state.hcdChatName);
+      return;
+    }
+    const chgToggle = e.target.closest('[data-toggle-changelog-check]');
+    if (chgToggle) {
+      const cid = chgToggle.getAttribute('data-toggle-changelog-check');
+      state.changelogEntries = state.changelogEntries.map((it) =>
+        it.id === cid ? { ...it, validated: Boolean(chgToggle.checked) } : it
+      );
+      await HubCore.saveChangelogToFirestore(state.changelogEntries);
+      await renderSettingsCenter();
       return;
     }
     if (e.target.id === 'bm-ctx-select') {
@@ -1414,6 +1652,9 @@ function handleSidebarInteraction(e) {
   } else if (action === 'open-search') {
     closeMobileIfOpen();
     HubCore.emit('search:open');
+  } else if (action === 'open-clipboard') {
+    closeMobileIfOpen();
+    openClipboardModal();
   } else if (action === 'toggle-reorder') {
     closeMobileIfOpen();
     if (state.settingsOpen) state.settingsOpen = false;
@@ -2129,6 +2370,644 @@ function setupQuickActionModalDelegation() {
 }
 
 // ============================================================================
+// PALETA DE COMANDOS GLOBAL (Ctrl+K / Cmd+K) — BUSCA UNIFICADA FIRESTORE
+// ============================================================================
+function resolveContextPill(rawCtx) {
+  const clean = String(rawCtx || '').trim().toLowerCase();
+  if (clean === 'pessoal') return { key: 'pessoal', label: '👤 Pessoal' };
+  if (clean === 'ambos') return { key: 'ambos', label: '🔄 Ambos' };
+  return { key: 'trabalho', label: '💼 Trabalho' };
+}
+
+async function refreshGlobalSearchIndex() {
+  state.cmdLoading = true;
+  renderCommandPalette();
+
+  try {
+    const [sites, agents, stations, files, clipboard, projDoc, domDoc] = await Promise.all([
+      HubCore.queryCollectionOnce(HubCore.COLLECTIONS.SITES),
+      HubCore.queryCollectionOnce(HubCore.COLLECTIONS.AGENTS),
+      HubCore.queryCollectionOnce(HubCore.COLLECTIONS.STATIONS),
+      HubCore.queryCollectionOnce(HubCore.COLLECTIONS.FILES),
+      HubCore.queryCollectionOnce(HubCore.COLLECTIONS.CLIPBOARD),
+      HubCore.getDoc(HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'projects')).catch(() => null),
+      HubCore.getDoc(HubCore.doc(HubCore.db, HubCore.COLLECTIONS.HUB, 'domains')).catch(() => null),
+    ]);
+
+    const projects =
+      projDoc?.exists?.() && Array.isArray(projDoc.data()?.aiProjects)
+        ? projDoc.data().aiProjects
+        : Array.isArray(HubCore.sharedProjects)
+          ? HubCore.sharedProjects
+          : [];
+
+    const domains =
+      domDoc?.exists?.() && Array.isArray(domDoc.data()?.domains)
+        ? domDoc.data().domains
+        : Array.isArray(HubCore.sharedDomains)
+          ? HubCore.sharedDomains
+          : [];
+
+    const manuals = Array.isArray(HubCore.sharedManuals) ? HubCore.sharedManuals : [];
+    const notes = HubCore.notesUnlocked && Array.isArray(HubCore.sharedNotes) ? HubCore.sharedNotes : [];
+    const mergedFiles = files.length > 0 ? files : Array.isArray(HubCore.sharedFiles) ? HubCore.sharedFiles : [];
+
+    state.cmdSnapshotData = {
+      sites,
+      agents,
+      stations,
+      projects,
+      domains,
+      manuals,
+      notes,
+      files: mergedFiles,
+      clipboard,
+    };
+  } catch {
+    state.cmdSnapshotData = {
+      sites: [],
+      agents: [],
+      stations: [],
+      projects: Array.isArray(HubCore.sharedProjects) ? HubCore.sharedProjects : [],
+      domains: Array.isArray(HubCore.sharedDomains) ? HubCore.sharedDomains : [],
+      manuals: Array.isArray(HubCore.sharedManuals) ? HubCore.sharedManuals : [],
+      notes: HubCore.notesUnlocked && Array.isArray(HubCore.sharedNotes) ? HubCore.sharedNotes : [],
+      files: Array.isArray(HubCore.sharedFiles) ? HubCore.sharedFiles : [],
+      clipboard: state.clipboardItems || [],
+    };
+  } finally {
+    state.cmdLoading = false;
+    renderCommandPalette();
+  }
+}
+
+function buildCommandPaletteResults() {
+  const data = state.cmdSnapshotData || {};
+  const q = state.cmdQuery.trim().toLowerCase();
+  const activeCtx = HubCore.currentContext || 'trabalho';
+  const entries = [];
+
+  const pushEntry = (item) => {
+    const searchable = `${item.title} ${item.subtitle} ${item.keywords || ''} ${item.group}`.toLowerCase();
+    if (q && !searchable.includes(q)) return;
+    const ctxMatch = HubCore.matchesContext(item.context, activeCtx) ? 0 : 1;
+    entries.push({ ...item, ctxRank: ctxMatch });
+  };
+
+  for (const s of data.sites || []) {
+    if (!s?.name && !s?.url) continue;
+    pushEntry({
+      uid: `site:${s.id}`,
+      group: 'Favoritos & Sites',
+      icon: '⭐',
+      title: s.name || s.domain || s.url,
+      subtitle: `${s.domain || s.url || ''} ${s.browserProfile ? `· ${s.browserProfile}` : ''}`,
+      url: s.url || '',
+      copyText: s.url || '',
+      context: s.context || 'trabalho',
+      actionType: 'open-url',
+      moduleId: 'favoritos',
+      targetId: s.id,
+    });
+  }
+
+  for (const ag of data.agents || []) {
+    if (!ag?.title) continue;
+    pushEntry({
+      uid: `agent:${ag.id}`,
+      group: 'Agentes de IA',
+      icon: '🤖',
+      title: ag.title,
+      subtitle: `${ag.linkedProject || 'Geral'} · ${ag.summary || ag.url || ''}`,
+      url: ag.url || '',
+      copyText: ag.url || ag.title,
+      context: ag.context || 'trabalho',
+      actionType: ag.url ? 'open-url' : 'focus-layer',
+      moduleId: 'favoritos',
+      targetId: ag.id,
+    });
+  }
+
+  for (const st of data.stations || []) {
+    if (!st?.name) continue;
+    const linksText = (st.links || []).map((l) => `${l.title} ${l.url}`).join(' ');
+    pushEntry({
+      uid: `station:${st.id}`,
+      group: 'Estações de Trabalho',
+      icon: '🖥️',
+      title: st.name,
+      subtitle: `${st.browserKey || 'Navegador'} · ${(st.links || []).length} abas`,
+      keywords: linksText,
+      url: st.links?.[0]?.url || '',
+      copyText: (st.links || []).map((l) => l.url).join('\n'),
+      context: st.context || 'trabalho',
+      actionType: 'focus-layer',
+      moduleId: 'estacoes',
+      targetId: st.id,
+    });
+  }
+
+  for (const p of data.projects || []) {
+    if (!p?.name) continue;
+    pushEntry({
+      uid: `proj:${p.id}`,
+      group: 'Projetos & Secrets',
+      icon: '🧩',
+      title: p.name,
+      subtitle: `${p.status || 'Ativo'} · ${p.clientData?.companyName || p.clientData?.contactName || p.pathSlug || ''}`,
+      keywords: `${p.description || ''} ${p.secrets?.githubRepo || ''} ${p.secrets?.ftpServer || ''}`,
+      url: p.url || '',
+      copyText: p.url || p.pathSlug || p.name,
+      context: p.context || 'trabalho',
+      actionType: 'open-project',
+      moduleId: 'projetos',
+      targetId: p.id,
+    });
+  }
+
+  for (const d of data.domains || []) {
+    if (!d?.domain && !d?.displayName) continue;
+    pushEntry({
+      uid: `dom:${d.id}`,
+      group: 'Domínios & Portais',
+      icon: '🌐',
+      title: d.displayName || d.domain,
+      subtitle: `${d.domain || ''} · ${d.enabled ? 'Online' : 'Staging'}`,
+      keywords: `${d.indexUrl || ''} ${d.adminBypassUrl || ''} ${d.detectedTitle || ''}`,
+      url: d.indexUrl && d.indexUrl.startsWith('http') ? d.indexUrl : d.domain ? `https://${d.domain}` : '',
+      copyText: d.domain || '',
+      context: 'trabalho',
+      actionType: 'open-domain',
+      moduleId: 'dominios',
+      targetId: d.id,
+    });
+  }
+
+  for (const m of data.manuals || []) {
+    if (!m?.title) continue;
+    const secText = (m.sections || []).map((sec) => `${sec.title || ''} ${sec.summary || ''}`).join(' ');
+    pushEntry({
+      uid: `man:${m.id}`,
+      group: 'Manuais & Guias',
+      icon: '📚',
+      title: `${m.number ? `${m.number} · ` : ''}${m.title}`,
+      subtitle: m.subtitle || m.category || '',
+      keywords: `${m.keywords || ''} ${secText}`,
+      copyText: m.title,
+      context: 'ambos',
+      actionType: 'open-manual',
+      moduleId: 'manuais',
+      targetId: m.id,
+    });
+  }
+
+  for (const n of data.notes || []) {
+    const label = n.title || (n.text ? n.text.slice(0, 60) : 'Nota');
+    pushEntry({
+      uid: `note:${n.id}`,
+      group: 'Notas Rápidas (AES-256)',
+      icon: '📝',
+      title: label,
+      subtitle: n.text ? n.text.slice(0, 90) : 'Áudio / Anotação',
+      copyText: n.text || n.title || '',
+      context: n.context || 'trabalho',
+      actionType: 'open-module',
+      moduleId: 'notas',
+      targetId: n.id,
+    });
+  }
+
+  for (const f of data.files || []) {
+    if (!f?.name) continue;
+    pushEntry({
+      uid: `file:${f.id}`,
+      group: 'Arquivos & Uploads',
+      icon: '📁',
+      title: f.name,
+      subtitle: `Pasta: ${f.folder || 'geral'} · ${formatBytes(f.size || 0)}`,
+      copyText: f.name,
+      context: f.context || f.scope || 'trabalho',
+      actionType: 'open-module',
+      moduleId: 'arquivos',
+      targetId: f.id,
+    });
+  }
+
+  // Ordena priorizando itens do ambiente ativo e limita exibição
+  entries.sort((a, b) => a.ctxRank - b.ctxRank);
+  return entries.slice(0, q ? 45 : 24);
+}
+
+async function executeCommandEntry(entry) {
+  if (!entry) return;
+  closeCommandPalette();
+  if (entry.actionType === 'open-url' && entry.url) {
+    HubCore.openExternal(entry.url);
+  } else if (entry.actionType === 'open-project') {
+    ensurePrincipalVisible('projetos');
+    document.getElementById('hub-layer-projetos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    HubCore.emit('projetos:select', entry.targetId);
+  } else if (entry.actionType === 'open-domain') {
+    ensurePrincipalVisible('dominios');
+    document.getElementById('hub-layer-dominios')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    HubCore.emit('dominios:open', entry.targetId);
+  } else if (entry.actionType === 'open-manual') {
+    ensurePrincipalVisible('manuais');
+    document.getElementById('hub-layer-manuais')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    HubCore.emit('manuais:open', entry.targetId);
+  } else if (entry.actionType === 'open-module') {
+    HubCore.emit('module:open', { id: entry.moduleId });
+  } else {
+    ensurePrincipalVisible(entry.moduleId);
+    document.getElementById(`hub-layer-${entry.moduleId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function openCommandPalette() {
+  state.cmdPaletteOpen = true;
+  state.cmdSelectedIdx = 0;
+  renderCommandPalette();
+  void refreshGlobalSearchIndex();
+  setTimeout(() => {
+    const inp = document.getElementById('hub-cmd-input');
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }, 30);
+}
+
+function closeCommandPalette() {
+  state.cmdPaletteOpen = false;
+  renderCommandPalette();
+}
+
+function renderCommandPalette() {
+  let slot = document.getElementById('hub-cmd-palette-slot');
+  if (!slot) {
+    slot = document.createElement('div');
+    slot.id = 'hub-cmd-palette-slot';
+    getModalHost().appendChild(slot);
+  }
+
+  if (!state.cmdPaletteOpen) {
+    slot.innerHTML = '';
+    return;
+  }
+
+  const results = buildCommandPaletteResults();
+  if (state.cmdSelectedIdx >= results.length) {
+    state.cmdSelectedIdx = Math.max(0, results.length - 1);
+  }
+
+  const groups = [];
+  const groupMap = new Map();
+  results.forEach((item, globalIdx) => {
+    if (!groupMap.has(item.group)) {
+      const arr = [];
+      groupMap.set(item.group, arr);
+      groups.push({ name: item.group, items: arr });
+    }
+    groupMap.get(item.group).push({ item, globalIdx });
+  });
+
+  const activeCtxLabel = HubCore.currentContext === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho';
+
+  const bodyHtml =
+    results.length === 0
+      ? `<div class="hub-empty-box" style="margin:12px;">
+          ${state.cmdLoading ? 'Varrendo coleções do Cloud Firestore...' : 'Nenhum resultado encontrado em favoritos, projetos, domínios, manuais, estações ou arquivos.'}
+        </div>`
+      : groups
+          .map(
+            (g) => `
+          <div>
+            <div class="cmd-group-title">${HubCore.escapeHtml(g.name)} (${g.items.length})</div>
+            ${g.items
+              .map(({ item, globalIdx }) => {
+                const pill = resolveContextPill(item.context);
+                const selected = globalIdx === state.cmdSelectedIdx;
+                return `
+                  <div class="cmd-result-row ${selected ? 'is-selected' : ''}" data-cmd-exec="${globalIdx}" role="option" aria-selected="${selected}">
+                    <div class="cmd-result-main">
+                      <span class="hub-icon-box" style="width:32px;height:32px;border-radius:9px;font-size:15px;">${item.icon}</span>
+                      <div style="min-width:0;flex:1;">
+                        <div style="font-size:13.5px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                          ${HubCore.escapeHtml(item.title)}
+                        </div>
+                        <div style="font-size:11.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                          ${HubCore.escapeHtml(item.subtitle || '')}
+                        </div>
+                      </div>
+                    </div>
+                    <div class="hub-flex-row" style="gap:6px;flex-shrink:0;">
+                      <span class="status-badge ${pill.key === 'ambos' ? 'status-badge--master' : 'status-badge--inactive'}">${pill.label}</span>
+                      ${
+                        item.copyText
+                          ? `<button type="button" class="btn btn--secondary btn--sm tactile" data-cmd-copy="${globalIdx}" title="Copiar">📋</button>`
+                          : ''
+                      }
+                      <button type="button" class="btn btn--primary btn--sm tactile" data-cmd-open="${globalIdx}">Abrir</button>
+                    </div>
+                  </div>`;
+              })
+              .join('')}
+          </div>`
+          )
+          .join('');
+
+  const inputExisted = document.getElementById('hub-cmd-input');
+  if (inputExisted) {
+    const scrollBox = document.getElementById('hub-cmd-results-box');
+    const countLabel = document.getElementById('hub-cmd-count');
+    if (scrollBox) scrollBox.innerHTML = bodyHtml;
+    if (countLabel) {
+      countLabel.textContent = state.cmdLoading
+        ? 'Sincronizando coleções...'
+        : `${results.length} resultado(s) · Ambiente ativo: ${activeCtxLabel}`;
+    }
+    return;
+  }
+
+  slot.innerHTML = `
+    <div class="qg-modal-backdrop" data-close-cmd-palette role="dialog" aria-modal="true" aria-label="Paleta de Comandos Global">
+      <div class="qg-modal-card cmd-palette-card" onclick="event.stopPropagation()">
+        <div class="cmd-input-bar">
+          <span style="font-size:18px;">🔍</span>
+          <input id="hub-cmd-input" type="search" class="field-input" style="border:none;background:transparent;box-shadow:none;padding:4px 0;font-size:15px;" placeholder="Buscar em favoritos, projetos, domínios, estações, manuais, notas e arquivos..." value="${HubCore.escapeHtml(state.cmdQuery)}" autocomplete="off" />
+          <kbd class="cmd-kbd">ESC</kbd>
+        </div>
+
+        <div class="cmd-results-scroll" id="hub-cmd-results-box" role="listbox">${bodyHtml}</div>
+
+        <div class="qg-modal-footer" style="padding:10px 16px;">
+          <span id="hub-cmd-count" style="font-size:11.5px;color:var(--text-muted);font-weight:600;">
+            ${state.cmdLoading ? 'Sincronizando coleções...' : `${results.length} resultado(s) · Ambiente ativo: ${activeCtxLabel}`}
+          </span>
+          <div class="hub-flex-row" style="gap:8px;font-size:11.5px;color:var(--text-muted);">
+            <span>↑↓ navegar · Enter abrir</span>
+            ${
+              !HubCore.notesUnlocked
+                ? `<button type="button" class="btn btn--secondary btn--sm tactile" id="hub-cmd-unlock-notes">🔓 Desbloquear Notas</button>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ============================================================================
+// INBOX / ÁREA DE TRANSFERÊNCIA RÁPIDA PC <-> CELULAR (utilitarios_clipboard)
+// ============================================================================
+function startClipboardSubscription() {
+  if (state.clipboardUnsub) return;
+  try {
+    state.clipboardUnsub = HubCore.subscribeUtilityCollection(
+      HubCore.COLLECTIONS.CLIPBOARD,
+      (rows) => {
+        state.clipboardItems = rows
+          .filter((r) => typeof r.text === 'string' && r.text.trim().length > 0)
+          .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        if (state.clipboardModalOpen) renderClipboardModal();
+      },
+      () => {}
+    );
+  } catch {}
+}
+
+function openClipboardModal() {
+  startClipboardSubscription();
+  state.clipboardModalOpen = true;
+  if (state.clipboardContext === 'auto') {
+    state.clipboardContext = HubCore.currentContext || 'trabalho';
+  }
+  renderClipboardModal();
+  setTimeout(() => {
+    document.getElementById('clip-input')?.focus();
+  }, 30);
+}
+
+function closeClipboardModal() {
+  state.clipboardModalOpen = false;
+  renderClipboardModal();
+}
+
+async function sendClipboardEntry(textRaw) {
+  const clean = String(textRaw || '').trim();
+  if (!clean) return;
+  state.clipboardSending = true;
+  renderClipboardModal();
+  try {
+    const docId = `clip_${Date.now()}`;
+    const ctx =
+      state.clipboardContext === 'pessoal' || state.clipboardContext === 'ambos' || state.clipboardContext === 'trabalho'
+        ? state.clipboardContext
+        : HubCore.currentContext || 'trabalho';
+    await HubCore.upsertUtilityDoc(HubCore.COLLECTIONS.CLIPBOARD, docId, {
+      text: clean,
+      context: ctx,
+      createdAtMs: Date.now(),
+      createdAt: new Date().toISOString(),
+    });
+    state.clipboardDraft = '';
+    HubCore.toast('Enviado para a Área de Transferência na nuvem!', 'success');
+  } catch (err) {
+    HubCore.toast(HubCore.formatFirestoreError(err, HubCore.COLLECTIONS.CLIPBOARD), 'error');
+  } finally {
+    state.clipboardSending = false;
+    renderClipboardModal();
+  }
+}
+
+function renderClipboardModal() {
+  let slot = document.getElementById('hub-clipboard-slot');
+  if (!slot) {
+    slot = document.createElement('div');
+    slot.id = 'hub-clipboard-slot';
+    getModalHost().appendChild(slot);
+  }
+
+  if (!state.clipboardModalOpen) {
+    slot.innerHTML = '';
+    return;
+  }
+
+  const scopedItems = state.clipboardItems
+    .filter((it) => HubCore.matchesContext(it.context))
+    .slice(0, 10);
+  const ctxLabel = HubCore.currentContext === 'pessoal' ? '👤 Pessoal' : '💼 Trabalho';
+
+  slot.innerHTML = `
+    <div class="qg-modal-backdrop" data-close-clip-modal role="dialog" aria-modal="true" aria-label="Área de Transferência PC e Celular">
+      <div class="qg-modal-card is-wide" onclick="event.stopPropagation()">
+        <div class="qg-modal-head">
+          <div>
+            <h3 class="qg-modal-title">📋 Área de Transferência Rápida (PC ↔ Celular)</h3>
+            <p class="qg-modal-subtitle">Sincronização instantânea via Firestore · Ambiente ${ctxLabel} · Últimos 10 itens</p>
+          </div>
+          <button type="button" class="btn btn--secondary btn--sm tactile" data-close-clip-btn>✕ Fechar</button>
+        </div>
+
+        <div class="qg-modal-body">
+          <div class="hub-stack-sm">
+            <textarea id="clip-input" class="field-textarea" style="min-height:84px;" placeholder="Cole ou digite texto, link, senha temporária ou comando para abrir no outro dispositivo...">${HubCore.escapeHtml(state.clipboardDraft)}</textarea>
+            <div class="hub-flex-between" style="flex-wrap:wrap;gap:8px;">
+              <select id="clip-context-select" class="field-select" style="max-width:220px;">
+                <option value="trabalho" ${state.clipboardContext === 'trabalho' ? 'selected' : ''}>💼 Apenas Trabalho</option>
+                <option value="pessoal" ${state.clipboardContext === 'pessoal' ? 'selected' : ''}>👤 Apenas Pessoal</option>
+                <option value="ambos" ${state.clipboardContext === 'ambos' ? 'selected' : ''}>🔄 Ambos (PC + Celular)</option>
+              </select>
+              <div class="hub-flex-row" style="gap:8px;">
+                <button type="button" class="btn btn--primary tactile" id="clip-paste-send-btn" ${state.clipboardSending ? 'disabled' : ''}>
+                  ${state.clipboardSending ? '⏳ Enviando...' : '📋 Colar & Enviar'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hub-flex-between" style="border-top:1px solid var(--border-hairline);padding-top:10px;">
+            <strong style="font-size:13px;">Inbox Sincronizada (${scopedItems.length}/10)</strong>
+            ${
+              scopedItems.length > 0
+                ? `<button type="button" class="btn btn--danger-outline btn--sm tactile" id="clip-clear-all-btn">🗑️ Limpar Lista</button>`
+                : ''
+            }
+          </div>
+
+          <div class="hub-stack-sm" style="max-height:320px;overflow-y:auto;">
+            ${
+              scopedItems.length === 0
+                ? `<div class="hub-empty-box">Nenhum item na Área de Transferência do ambiente ${ctxLabel}. Cole um texto acima ou clique em <strong>Colar & Enviar</strong>.</div>`
+                : scopedItems
+                    .map((item) => {
+                      const pill = resolveContextPill(item.context);
+                      const dtLabel = item.createdAt ? new Date(item.createdAt).toLocaleString('pt-BR') : 'Agora';
+                      return `
+                        <div class="clipboard-item-card">
+                          <div class="hub-flex-between">
+                            <span style="font-size:11px;color:var(--text-muted);font-weight:600;">${HubCore.escapeHtml(dtLabel)}</span>
+                            <div class="hub-flex-row" style="gap:6px;">
+                              <span class="status-badge ${pill.key === 'ambos' ? 'status-badge--master' : 'status-badge--inactive'}">${pill.label}</span>
+                              <button type="button" class="btn btn--primary btn--sm tactile" data-clip-copy="${HubCore.escapeHtml(item.id)}">📋 Copiar</button>
+                              <button type="button" class="btn btn--danger-outline btn--sm tactile" data-clip-del="${HubCore.escapeHtml(item.id)}" title="Limpar item">🗑️</button>
+                            </div>
+                          </div>
+                          <div class="clipboard-text-pre">${HubCore.escapeHtml(item.text)}</div>
+                        </div>`;
+                    })
+                    .join('')
+            }
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function setupProductivityModalsDelegation() {
+  const host = getModalHost();
+
+  host.addEventListener('input', (e) => {
+    if (e.target.id === 'hub-cmd-input') {
+      state.cmdQuery = e.target.value;
+      state.cmdSelectedIdx = 0;
+      renderCommandPalette();
+    } else if (e.target.id === 'clip-input') {
+      state.clipboardDraft = e.target.value;
+    }
+  });
+
+  host.addEventListener('change', (e) => {
+    if (e.target.id === 'clip-context-select') {
+      state.clipboardContext = normalizeModuleScope(e.target.value);
+    }
+  });
+
+  host.addEventListener('click', async (e) => {
+    // Paleta de Comandos Global
+    const cmdSlot = document.getElementById('hub-cmd-palette-slot');
+    if (cmdSlot && cmdSlot.contains(e.target)) {
+      if (e.target.hasAttribute('data-close-cmd-palette')) {
+        closeCommandPalette();
+        return;
+      }
+      if (e.target.closest('#hub-cmd-unlock-notes')) {
+        closeCommandPalette();
+        HubCore.emit('module:open', { id: 'notas' });
+        return;
+      }
+      const copyBtn = e.target.closest('[data-cmd-copy]');
+      if (copyBtn) {
+        e.stopPropagation();
+        const idx = Number(copyBtn.getAttribute('data-cmd-copy'));
+        const results = buildCommandPaletteResults();
+        const entry = results[idx];
+        if (entry?.copyText) {
+          await HubCore.copyText(entry.copyText, entry.title);
+        }
+        return;
+      }
+      const openBtn = e.target.closest('[data-cmd-open]') || e.target.closest('[data-cmd-exec]');
+      if (openBtn) {
+        const idx = Number(openBtn.getAttribute('data-cmd-open') ?? openBtn.getAttribute('data-cmd-exec'));
+        const results = buildCommandPaletteResults();
+        if (results[idx]) {
+          await executeCommandEntry(results[idx]);
+        }
+        return;
+      }
+    }
+
+    // Área de Transferência PC <-> Celular
+    const clipSlot = document.getElementById('hub-clipboard-slot');
+    if (clipSlot && clipSlot.contains(e.target)) {
+      if (e.target.hasAttribute('data-close-clip-modal') || e.target.closest('[data-close-clip-btn]')) {
+        closeClipboardModal();
+        return;
+      }
+      if (e.target.closest('#clip-paste-send-btn')) {
+        let textToSend = (document.getElementById('clip-input')?.value || state.clipboardDraft || '').trim();
+        if (!textToSend && navigator.clipboard?.readText) {
+          try {
+            textToSend = (await navigator.clipboard.readText()).trim();
+          } catch {
+            HubCore.toast('Cole manualmente no campo acima (permissão de leitura bloqueada).');
+            document.getElementById('clip-input')?.focus();
+            return;
+          }
+        }
+        if (!textToSend) {
+          HubCore.toast('Digite ou cole um conteúdo para enviar.');
+          document.getElementById('clip-input')?.focus();
+          return;
+        }
+        await sendClipboardEntry(textToSend);
+        return;
+      }
+      const copyItemBtn = e.target.closest('[data-clip-copy]');
+      if (copyItemBtn) {
+        const id = copyItemBtn.getAttribute('data-clip-copy');
+        const found = state.clipboardItems.find((it) => it.id === id);
+        if (found) await HubCore.copyText(found.text, 'Texto copiado');
+        return;
+      }
+      const delItemBtn = e.target.closest('[data-clip-del]');
+      if (delItemBtn) {
+        const id = delItemBtn.getAttribute('data-clip-del');
+        await HubCore.deleteUtilityDoc(HubCore.COLLECTIONS.CLIPBOARD, id);
+        HubCore.toast('Item removido da área de transferência.');
+        return;
+      }
+      if (e.target.closest('#clip-clear-all-btn')) {
+        const scoped = state.clipboardItems.filter((it) => HubCore.matchesContext(it.context));
+        await Promise.all(scoped.map((it) => HubCore.deleteUtilityDoc(HubCore.COLLECTIONS.CLIPBOARD, it.id)));
+        HubCore.toast('Inbox limpa neste ambiente.');
+      }
+    }
+  });
+}
+
+// ============================================================================
 // BOOTSTRAP DA CASCA & AUTENTICAÇÃO
 // ============================================================================
 function syncAuthViews() {
@@ -2242,6 +3121,8 @@ function wireShellControls() {
     renderContextToggleUI();
     renderSidebars();
     applyStageVisibilityAndOrder();
+    if (state.cmdPaletteOpen) renderCommandPalette();
+    if (state.clipboardModalOpen) renderClipboardModal();
   });
 
   // Eventos para abrir Configurações / Gerador de Bookmarklets de dentro dos módulos
@@ -2266,6 +3147,11 @@ function wireShellControls() {
     applyTheme(state.theme === 'dark' ? 'light' : 'dark');
   });
 
+  // Botão Global Buscar (Ctrl+K) no cabeçalho
+  document.getElementById('btn-global-search')?.addEventListener('click', () => {
+    openCommandPalette();
+  });
+
   // Abrir Perfil Técnico Hub Mãe
   document.getElementById('btn-hub-version')?.addEventListener('click', () => {
     ensurePrincipalVisible('projetos');
@@ -2277,11 +3163,12 @@ function wireShellControls() {
     void runConnectionCheck();
   });
 
-  // Delegação nos menus laterais desktop + mobile, Central de Configurações e Quick Actions
+  // Delegação nos menus laterais desktop + mobile, Central de Configurações, Quick Actions e Modais Globais
   document.getElementById('hub-sidebar-desktop')?.addEventListener('click', handleSidebarInteraction);
   document.getElementById('hub-mobile-drawer')?.addEventListener('click', handleSidebarInteraction);
   setupSettingsStageDelegation();
   setupQuickActionModalDelegation();
+  setupProductivityModalsDelegation();
 
   // Botões flutuantes (Upload + Nota Rápida)
   document.getElementById('btn-float-upload')?.addEventListener('click', () => {
@@ -2297,6 +3184,10 @@ function wireShellControls() {
     renderSidebars();
   });
 
+  HubCore.on('search:open', () => {
+    openCommandPalette();
+  });
+
   HubCore.on('projetos:open', (projectId) => {
     ensurePrincipalVisible('projetos');
     const el = document.getElementById('hub-layer-projetos');
@@ -2310,11 +3201,36 @@ function wireShellControls() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  // Atalho Ctrl+K / Cmd+K para Busca Rápida
+  // Atalhos globais: Ctrl+K / Cmd+K e navegação na Paleta de Comandos
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      HubCore.emit('search:open');
+      if (state.cmdPaletteOpen) closeCommandPalette();
+      else openCommandPalette();
+      return;
+    }
+    if (state.cmdPaletteOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeCommandPalette();
+        return;
+      }
+      const results = buildCommandPaletteResults();
+      if (e.key === 'ArrowDown' && results.length > 0) {
+        e.preventDefault();
+        state.cmdSelectedIdx = (state.cmdSelectedIdx + 1) % results.length;
+        renderCommandPalette();
+      } else if (e.key === 'ArrowUp' && results.length > 0) {
+        e.preventDefault();
+        state.cmdSelectedIdx = (state.cmdSelectedIdx - 1 + results.length) % results.length;
+        renderCommandPalette();
+      } else if (e.key === 'Enter' && results[state.cmdSelectedIdx]) {
+        e.preventDefault();
+        void executeCommandEntry(results[state.cmdSelectedIdx]);
+      }
+    } else if (state.clipboardModalOpen && e.key === 'Escape') {
+      e.preventDefault();
+      closeClipboardModal();
     }
   });
 }

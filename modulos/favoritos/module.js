@@ -721,8 +721,7 @@ export async function mount(container, HubCore) {
     } else if (action === 'fav-bookmarklet') {
       HubCore.openBookmarkletGenerator('site');
     } else if (action === 'fav-quick-search') {
-      local.modalType = 'quick-search';
-      renderModal();
+      HubCore.emit('search:open');
     } else if (action === 'fav-add-agent-inline') {
       e.stopPropagation();
       openAgentModal(null);
@@ -857,10 +856,6 @@ export async function mount(container, HubCore) {
   });
   HubCore.on('favoritos:add-agent', () => openAgentModal(null));
   HubCore.on('favoritos:bookmarklet', (payload) => openSiteModal(null, payload));
-  HubCore.on('search:open', () => {
-    local.modalType = 'quick-search';
-    renderModal();
-  });
   HubCore.on('context:changed', () => {
     renderMain();
     if (local.modalType === 'quick-search') renderModal();

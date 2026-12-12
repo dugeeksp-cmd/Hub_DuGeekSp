@@ -16,6 +16,23 @@ const DEFAULT_CATEGORIES = [
   { id: 'cat_lab_ia', name: 'Testes de IA & Laboratório', subtitle: 'Experimentos & Protótipos', color: 'amber', isDefault: true },
 ];
 
+const DEPLOY_CHECKLIST_TEMPLATE = [
+  { id: 'chk_dns', label: 'Domínio registrado e DNS apontado (Registro.br / Cloudflare)' },
+  { id: 'chk_ssl', label: 'Certificado SSL (HTTPS) ativo no servidor' },
+  { id: 'chk_ftp', label: 'Secrets FTP configurados no GitHub Actions (FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR)' },
+  { id: 'chk_db', label: 'Banco de dados / Firestore conectado e regras publicadas' },
+  { id: 'chk_mobile', label: 'Teste de responsividade Mobile e limpeza de cache concluídos' },
+];
+
+function buildDeployChecklist(existing = []) {
+  const prevMap = new Map((Array.isArray(existing) ? existing : []).map((item) => [item.id, Boolean(item.done)]));
+  return DEPLOY_CHECKLIST_TEMPLATE.map((item) => ({
+    id: item.id,
+    label: item.label,
+    done: prevMap.get(item.id) || false,
+  }));
+}
+
 function createEmptyClientData(homepageUrl = '') {
   return { contactName: '', companyName: '', cnpj: '', phone: '', address: '', homepageUrl };
 }
@@ -427,6 +444,13 @@ export async function mount(container, HubCore) {
   function renderProjectCard(proj) {
     const isMother = proj.id === HUB_MOTHER_PROJECT_ID;
     const isDev = Boolean(proj.inDevelopmentNow) || proj.status === 'Em Desenvolvimento';
+    const checklist = Array.isArray(proj.deployChecklist) ? proj.deployChecklist : [];
+    const doneCount = checklist.filter((c) => c.done).length;
+    const preflightBadge =
+      checklist.length > 0
+        ? `<span class="status-badge ${doneCount === checklist.length ? 'status-badge--active' : 'status-badge--dev'}">🚀 Pré-Voo ${doneCount}/${checklist.length}</span>`
+        : '';
+
     return `
       <div class="hub-card-item ${isMother ? 'is-featured' : isDev ? 'is-dev' : ''}">
         <div class="hub-flex-between" style="flex-wrap:nowrap;">
@@ -438,9 +462,12 @@ export async function mount(container, HubCore) {
               ${HubCore.escapeHtml(proj.pathSlug || '/')}
             </div>
           </div>
-          <span class="status-badge ${isDev ? 'status-badge--dev' : 'status-badge--active'}">
-            ${HubCore.escapeHtml(proj.inDevelopmentNow ? '⚡ Em Foco' : proj.status || 'Ativo')}
-          </span>
+          <div class="hub-flex-row" style="gap:4px;flex-shrink:0;">
+            ${preflightBadge}
+            <span class="status-badge ${isDev ? 'status-badge--dev' : 'status-badge--active'}">
+              ${HubCore.escapeHtml(proj.inDevelopmentNow ? '⚡ Em Foco' : proj.status || 'Ativo')}
+            </span>
+          </div>
         </div>
 
         <p style="margin:0;font-size:12.5px;color:var(--text-secondary);line-height:1.45;">
@@ -673,11 +700,18 @@ export async function mount(container, HubCore) {
       return;
     }
 
+    const projChecklist = Array.isArray(proj.deployChecklist) ? proj.deployChecklist : [];
+    const projDoneCount = projChecklist.filter((c) => c.done).length;
+
     const tabs = [
       { id: 'geral', label: 'Geral & Links' },
       { id: 'cliente', label: 'Dados do Cliente' },
       { id: 'chats', label: `Chats IA (${(proj.aiChats || []).length})` },
       { id: 'secrets', label: 'Secrets & Deploy' },
+      {
+        id: 'preflight',
+        label: projChecklist.length > 0 ? `🚀 Pré-Voo (${projDoneCount}/${projChecklist.length})` : '🚀 Pré-Voo',
+      },
     ];
 
     let tabBody = '';
@@ -821,6 +855,38 @@ export async function mount(container, HubCore) {
         <div>
           <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;" for="es-notes">Anotações Técnicas</label>
           <textarea id="es-notes" class="field-textarea">${HubCore.escapeHtml(sec.notes || '')}</textarea>
+        </div>`;
+    } else if (local.activeModalTab === 'preflight') {
+      tabBody = `
+        <div class="checklist-box">
+          <div class="hub-flex-between" style="margin-bottom:4px;">
+            <div>
+              <div class="font-display" style="font-size:14.5px;font-weight:800;">🚀 Checklist Padrão de Deploy / Pré-Voo</div>
+              <div style="font-size:12px;color:var(--text-muted);">
+                ${
+                  projChecklist.length > 0
+                    ? `${projDoneCount} de ${projChecklist.length} verificações concluídas e sincronizadas no Firestore.`
+                    : 'Aplique o modelo oficial de 5 etapas antes de colocar este projeto em produção.'
+                }
+              </div>
+            </div>
+            <button type="button" class="btn btn--primary btn--sm tactile" id="ep-apply-deploy-checklist">
+              🚀 Aplicar Checklist Padrão de Deploy
+            </button>
+          </div>
+          ${
+            projChecklist.length === 0
+              ? `<div class="hub-empty-box">Nenhum item de pré-voo aplicado ainda. Clique no botão acima para inserir os 5 itens oficiais.</div>`
+              : projChecklist
+                  .map(
+                    (item, idx) => `
+                  <label class="checklist-item-row ${item.done ? 'is-done' : ''}">
+                    <input type="checkbox" data-toggle-proj-check="${idx}" ${item.done ? 'checked' : ''} />
+                    <span>${idx + 1}. ${HubCore.escapeHtml(item.label)}</span>
+                  </label>`
+                  )
+                  .join('')
+          }
         </div>`;
     }
 
@@ -982,6 +1048,19 @@ export async function mount(container, HubCore) {
       return;
     }
 
+    if (e.target.closest('#ep-apply-deploy-checklist')) {
+      const proj = local.projects.find((p) => p.id === local.selectedProjectId);
+      if (proj) {
+        proj.deployChecklist = buildDeployChecklist(proj.deployChecklist);
+        proj.updatedLabel = 'Pré-voo atualizado';
+        await persistProjectsAndCategories();
+        HubCore.toast('Checklist Padrão de Deploy aplicado!', 'success');
+        renderMain();
+        renderModals();
+      }
+      return;
+    }
+
     if (e.target.closest('#ep-save-btn')) {
       applyDomChangesToSelectedProject();
       await persistProjectsAndCategories();
@@ -1092,16 +1171,35 @@ export async function mount(container, HubCore) {
     }
   });
 
+  getModalHost().addEventListener('change', async (e) => {
+    const slot = document.getElementById('projetos-modal-slot');
+    if (!slot || !slot.contains(e.target)) return;
+    const chk = e.target.closest('[data-toggle-proj-check]');
+    if (chk) {
+      const idx = Number(chk.getAttribute('data-toggle-proj-check'));
+      const proj = local.projects.find((p) => p.id === local.selectedProjectId);
+      if (proj && Array.isArray(proj.deployChecklist) && proj.deployChecklist[idx]) {
+        proj.deployChecklist[idx].done = Boolean(chk.checked);
+        proj.updatedLabel = 'Pré-voo atualizado';
+        await persistProjectsAndCategories();
+        renderMain();
+        renderModals();
+      }
+    }
+  });
+
   HubCore.on('projetos:open-mother', () => {
     local.selectedProjectId = HUB_MOTHER_PROJECT_ID;
     local.activeModalTab = 'secrets';
     renderModals();
   });
 
-  HubCore.on('projetos:select', (pid) => {
+  HubCore.on('projetos:select', (payload) => {
+    const pid = typeof payload === 'string' ? payload : payload?.id;
+    const tab = typeof payload === 'object' && payload?.tab ? payload.tab : 'geral';
     if (pid) {
       local.selectedProjectId = pid;
-      local.activeModalTab = 'geral';
+      local.activeModalTab = tab;
       renderModals();
     }
   });

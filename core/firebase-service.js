@@ -64,9 +64,11 @@ export const COLLECTIONS = {
   AGENTS: 'utilitarios_agentes',
   STATIONS: 'utilitarios_estacoes',
   FILES: 'utilitarios_arquivos',
+  CLIPBOARD: 'utilitarios_clipboard',
+  SYSTEM_CONFIG: 'sistema_config',
 };
 
-export const APP_VERSION = '2.6';
+export const APP_VERSION = '2.7';
 export const HUB_VERSION = `v.${APP_VERSION}`;
 
 const SESSION_KEY = 'dugeeksp_hub_session_v1';
@@ -1079,6 +1081,82 @@ export async function deleteUtilityDoc(collectionName, docId) {
   await deleteDoc(doc(db, collectionName, docId));
 }
 
+export async function queryCollectionOnce(collectionName) {
+  const snap = await getDocs(collection(db, collectionName));
+  const items = [];
+  snap.forEach((docSnap) => {
+    items.push({ id: docSnap.id, ...docSnap.data() });
+  });
+  return items;
+}
+
+export async function loadChangelogFromFirestore() {
+  const snap = await getDoc(doc(db, COLLECTIONS.SYSTEM_CONFIG, 'changelog'));
+  if (!snap.exists()) return [];
+  const data = snap.data() || {};
+  return Array.isArray(data.entries) ? data.entries : [];
+}
+
+export async function saveChangelogToFirestore(entries) {
+  await setDoc(
+    doc(db, COLLECTIONS.SYSTEM_CONFIG, 'changelog'),
+    {
+      entries: stripUndefinedDeep(Array.isArray(entries) ? entries : []),
+      updatedAtIso: new Date().toISOString(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+export async function exportFullFirestoreBackup() {
+  const targetCollections = [
+    COLLECTIONS.HUB,
+    COLLECTIONS.SYSTEM_CONFIG,
+    COLLECTIONS.VAULTS,
+    COLLECTIONS.SITES,
+    COLLECTIONS.CATEGORIES,
+    COLLECTIONS.NOTES,
+    COLLECTIONS.AGENTS,
+    COLLECTIONS.STATIONS,
+    COLLECTIONS.FILES,
+    COLLECTIONS.CLIPBOARD,
+    'hub_dugeeksp',
+  ];
+
+  const collectionsData = {};
+  const summary = {};
+  const errors = {};
+
+  await Promise.all(
+    targetCollections.map(async (colName) => {
+      try {
+        const snap = await getDocs(collection(db, colName));
+        const docs = [];
+        snap.forEach((docSnap) => {
+          docs.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        collectionsData[colName] = docs;
+        summary[colName] = docs.length;
+      } catch (err) {
+        collectionsData[colName] = [];
+        summary[colName] = 0;
+        errors[colName] = err instanceof Error ? err.message : String(err);
+      }
+    })
+  );
+
+  return {
+    exportedAt: new Date().toISOString(),
+    exportedAtLocal: new Date().toLocaleString('pt-BR'),
+    projectId: firebaseConfig.projectId,
+    appVersion: APP_VERSION,
+    summary,
+    collections: collectionsData,
+    ...(Object.keys(errors).length > 0 ? { errors } : {}),
+  };
+}
+
 export function formatFirestoreError(err, scope = 'Firestore') {
   const code = err && typeof err === 'object' && typeof err.code === 'string' ? err.code : 'unknown';
   const msg = err instanceof Error ? err.message : String(err ?? '');
@@ -1258,6 +1336,10 @@ export const HubCore = {
   checkFirestoreConnectionHeartbeat,
   subscribeFirestoreSyncStatus,
   subscribeUtilityCollection,
+  queryCollectionOnce,
+  loadChangelogFromFirestore,
+  saveChangelogToFirestore,
+  exportFullFirestoreBackup,
   getUtilityDoc,
   upsertUtilityDoc,
   deleteUtilityDoc,

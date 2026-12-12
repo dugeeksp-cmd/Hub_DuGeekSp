@@ -59,6 +59,8 @@ export async function mount(container, HubCore) {
           } catch {}
         }
         local.notes = decrypted.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        HubCore.sharedNotes = local.notes;
+        HubCore.notesUnlocked = true;
         renderModals();
       },
       (err) => {

@@ -1,5 +1,22 @@
 const CACHE_KEY = 'dugeeksp_domains_cache_v1';
 
+const DEPLOY_CHECKLIST_TEMPLATE = [
+  { id: 'chk_dns', label: 'Domínio registrado e DNS apontado (Registro.br / Cloudflare)' },
+  { id: 'chk_ssl', label: 'Certificado SSL (HTTPS) ativo no servidor' },
+  { id: 'chk_ftp', label: 'Secrets FTP configurados no GitHub Actions (FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR)' },
+  { id: 'chk_db', label: 'Banco de dados / Firestore conectado e regras publicadas' },
+  { id: 'chk_mobile', label: 'Teste de responsividade Mobile e limpeza de cache concluídos' },
+];
+
+function buildDeployChecklist(existing = []) {
+  const prevMap = new Map((Array.isArray(existing) ? existing : []).map((item) => [item.id, Boolean(item.done)]));
+  return DEPLOY_CHECKLIST_TEMPLATE.map((item) => ({
+    id: item.id,
+    label: item.label,
+    done: prevMap.get(item.id) || false,
+  }));
+}
+
 const DEFAULT_DOMAINS = [
   {
     id: 'dom_dugeeksp',
@@ -144,6 +161,7 @@ export async function mount(container, HubCore) {
     scannerJsonInput: '',
     scannerMessage: '',
     scanning: false,
+    openChecklists: new Set(),
   };
 
   try {
@@ -245,8 +263,11 @@ export async function mount(container, HubCore) {
 
           <div class="hub-grid-2">
             ${filtered
-              .map(
-                (dom) => `
+              .map((dom) => {
+                const checklist = Array.isArray(dom.deployChecklist) ? dom.deployChecklist : [];
+                const doneCount = checklist.filter((c) => c.done).length;
+                const isChecklistOpen = local.openChecklists.has(dom.id);
+                return `
               <div class="hub-card-item">
                 <div class="hub-flex-between" style="flex-wrap:nowrap;">
                   <div class="hub-flex-row" style="min-width:0;">
@@ -270,10 +291,46 @@ export async function mount(container, HubCore) {
                   <span class="status-badge ${dom.enabled ? 'status-badge--active' : 'status-badge--inactive'}">${dom.enabled ? 'Online' : 'Staging'}</span>
                   ${dom.hasAdminFolder ? `<span class="status-badge status-badge--master">/admin</span>` : ''}
                   ${dom.hasPortalFolder ? `<span class="status-badge status-badge--dev">/portal</span>` : ''}
+                  ${
+                    checklist.length > 0
+                      ? `<span class="status-badge ${doneCount === checklist.length ? 'status-badge--active' : 'status-badge--dev'}">🚀 Pré-Voo ${doneCount}/${checklist.length}</span>`
+                      : ''
+                  }
                 </div>
 
+                ${
+                  isChecklistOpen
+                    ? `<div class="checklist-box" style="margin-top:4px;">
+                        <div class="hub-flex-between">
+                          <strong style="font-size:12px;">🚀 Checklist de Deploy / Pré-Voo</strong>
+                          <button type="button" class="btn btn--secondary btn--sm tactile" data-apply-dom-card-checklist="${HubCore.escapeHtml(dom.id)}">
+                            ${checklist.length > 0 ? '↻ Atualizar Modelo' : '🚀 Aplicar Checklist Padrão de Deploy'}
+                          </button>
+                        </div>
+                        ${
+                          checklist.length === 0
+                            ? `<div style="font-size:11.5px;color:var(--text-muted);">Clique acima para inserir os 5 itens oficiais de publicação.</div>`
+                            : checklist
+                                .map(
+                                  (item, idx) => `
+                                <label class="checklist-item-row ${item.done ? 'is-done' : ''}">
+                                  <input type="checkbox" data-toggle-dom-card-check="${HubCore.escapeHtml(dom.id)}:${idx}" ${item.done ? 'checked' : ''} />
+                                  <span>${idx + 1}. ${HubCore.escapeHtml(item.label)}</span>
+                                </label>`
+                                )
+                                .join('')
+                        }
+                      </div>`
+                    : ''
+                }
+
                 <div class="hub-flex-between" style="margin-top:auto;padding-top:4px;">
-                  <button type="button" class="btn btn--secondary btn--sm tactile" data-edit-dom="${HubCore.escapeHtml(dom.id)}">Editar</button>
+                  <div class="hub-flex-row" style="gap:6px;">
+                    <button type="button" class="btn btn--secondary btn--sm tactile" data-edit-dom="${HubCore.escapeHtml(dom.id)}">Editar</button>
+                    <button type="button" class="btn btn--secondary btn--sm tactile" data-toggle-dom-checklist-card="${HubCore.escapeHtml(dom.id)}" title="Checklist Padrão de Deploy">
+                      🚀 ${checklist.length > 0 ? `${doneCount}/${checklist.length}` : 'Pré-Voo'}
+                    </button>
+                  </div>
                   <div class="hub-flex-row" style="gap:6px;">
                     ${
                       dom.adminBypassUrl
@@ -287,8 +344,8 @@ export async function mount(container, HubCore) {
                     }
                   </div>
                 </div>
-              </div>`
-              )
+              </div>`;
+              })
               .join('')}
           </div>
         </div>`;
@@ -356,6 +413,27 @@ export async function mount(container, HubCore) {
               <div>
                 <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;" for="dom-admin">URL Admin Bypass</label>
                 <input id="dom-admin" type="text" class="field-input" placeholder="https://.../admin/" value="${HubCore.escapeHtml(dom.adminBypassUrl || '')}" />
+              </div>
+              <div class="checklist-box">
+                <div class="hub-flex-between">
+                  <strong style="font-size:12.5px;">🚀 Checklist Padrão de Deploy</strong>
+                  <button type="button" class="btn btn--secondary btn--sm tactile" id="dom-apply-checklist-btn">
+                    🚀 Aplicar Checklist Padrão de Deploy
+                  </button>
+                </div>
+                ${
+                  Array.isArray(dom.deployChecklist) && dom.deployChecklist.length > 0
+                    ? dom.deployChecklist
+                        .map(
+                          (item, idx) => `
+                        <label class="checklist-item-row ${item.done ? 'is-done' : ''}">
+                          <input type="checkbox" data-toggle-dom-modal-check="${idx}" ${item.done ? 'checked' : ''} />
+                          <span>${idx + 1}. ${HubCore.escapeHtml(item.label)}</span>
+                        </label>`
+                        )
+                        .join('')
+                    : `<div style="font-size:11.5px;color:var(--text-muted);">Clique acima para adicionar os 5 passos obrigatórios de pré-voo.</div>`
+                }
               </div>
             </div>
             <div class="qg-modal-footer">
@@ -436,19 +514,52 @@ export async function mount(container, HubCore) {
       local.domains = local.domains.map((d) => (d.id === sw ? { ...d, enabled: e.target.checked } : d));
       await persistDomains();
       renderMain();
+      return;
+    }
+    const cardChk = e.target.getAttribute('data-toggle-dom-card-check');
+    if (cardChk) {
+      const [domId, idxStr] = cardChk.split(':');
+      const idx = Number(idxStr);
+      const targetDom = local.domains.find((d) => d.id === domId);
+      if (targetDom && Array.isArray(targetDom.deployChecklist) && targetDom.deployChecklist[idx]) {
+        targetDom.deployChecklist[idx].done = Boolean(e.target.checked);
+        await persistDomains();
+        renderMain();
+      }
     }
   });
 
-  container.addEventListener('click', (e) => {
+  container.addEventListener('click', async (e) => {
     if (e.target.closest('[data-toggle-domains]')) {
       local.expanded = !local.expanded;
+      renderMain();
+      return;
+    }
+    const toggleChkCard = e.target.closest('[data-toggle-dom-checklist-card]');
+    if (toggleChkCard) {
+      const id = toggleChkCard.getAttribute('data-toggle-dom-checklist-card');
+      if (local.openChecklists.has(id)) local.openChecklists.delete(id);
+      else local.openChecklists.add(id);
+      renderMain();
+      return;
+    }
+    const applyCardChk = e.target.closest('[data-apply-dom-card-checklist]');
+    if (applyCardChk) {
+      const id = applyCardChk.getAttribute('data-apply-dom-card-checklist');
+      local.domains = local.domains.map((d) =>
+        d.id === id ? { ...d, deployChecklist: buildDeployChecklist(d.deployChecklist) } : d
+      );
+      local.openChecklists.add(id);
+      await persistDomains();
+      HubCore.toast('Checklist Padrão de Deploy aplicado ao domínio!', 'success');
       renderMain();
       return;
     }
     const editBtn = e.target.closest('[data-edit-dom]');
     if (editBtn) {
       const id = editBtn.getAttribute('data-edit-dom');
-      local.editingDomain = local.domains.find((d) => d.id === id) || null;
+      const found = local.domains.find((d) => d.id === id);
+      local.editingDomain = found ? { ...found, deployChecklist: found.deployChecklist ? [...found.deployChecklist] : [] } : null;
       local.modalType = 'edit';
       renderModals();
       return;
@@ -471,6 +582,18 @@ export async function mount(container, HubCore) {
 
     if (e.target.hasAttribute('data-close-dom-modal') || e.target.closest('[data-close-dom-btn]')) {
       local.modalType = null;
+      renderModals();
+      return;
+    }
+
+    if (e.target.closest('#dom-apply-checklist-btn')) {
+      if (!local.editingDomain) local.editingDomain = {};
+      local.editingDomain.domain = document.getElementById('dom-host')?.value || local.editingDomain.domain || '';
+      local.editingDomain.logoInput = document.getElementById('dom-icon')?.value || local.editingDomain.logoInput || '🌐';
+      local.editingDomain.displayName = document.getElementById('dom-name')?.value || local.editingDomain.displayName || '';
+      local.editingDomain.indexUrl = document.getElementById('dom-index')?.value || local.editingDomain.indexUrl || '';
+      local.editingDomain.adminBypassUrl = document.getElementById('dom-admin')?.value || local.editingDomain.adminBypassUrl || '';
+      local.editingDomain.deployChecklist = buildDeployChecklist(local.editingDomain.deployChecklist);
       renderModals();
       return;
     }
@@ -591,6 +714,30 @@ export async function mount(container, HubCore) {
       }
       renderModals();
     }
+  });
+
+  getModalHost().addEventListener('change', (e) => {
+    const slot = document.getElementById('dominios-modal-slot');
+    if (!slot || !slot.contains(e.target)) return;
+    const chk = e.target.closest('[data-toggle-dom-modal-check]');
+    if (chk && local.editingDomain?.deployChecklist) {
+      const idx = Number(chk.getAttribute('data-toggle-dom-modal-check'));
+      if (local.editingDomain.deployChecklist[idx]) {
+        local.editingDomain.deployChecklist[idx].done = Boolean(chk.checked);
+        renderModals();
+      }
+    }
+  });
+
+  HubCore.on('dominios:open', (domId) => {
+    local.expanded = true;
+    const found = local.domains.find((d) => d.id === domId);
+    if (found) {
+      local.editingDomain = { ...found, deployChecklist: found.deployChecklist ? [...found.deployChecklist] : [] };
+      local.modalType = 'edit';
+    }
+    renderMain();
+    renderModals();
   });
 
   renderMain();

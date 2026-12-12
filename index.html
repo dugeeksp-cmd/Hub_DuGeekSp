@@ -21,7 +21,7 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./core/theme.css?v=2.6" />
+    <link rel="stylesheet" href="./core/theme.css?v=2.7" />
     <script>
       // Receptor Automático de Bookmarklets (quick_save_url, quick_note, quick_capture)
       (function () {
@@ -151,11 +151,22 @@
             class="version-chip tactile"
             title="Abrir Ficha Técnica do Hub Mãe"
           >
-            v.2.6
+            v.2.7
           </button>
         </div>
 
         <div class="topbar-right">
+          <button
+            type="button"
+            id="btn-global-search"
+            class="btn btn--secondary btn--sm tactile cmd-search-trigger"
+            title="Paleta de Comandos / Busca Global (Ctrl+K)"
+          >
+            <span aria-hidden="true">🔍</span>
+            <span>Buscar</span>
+            <kbd class="cmd-kbd">Ctrl+K</kbd>
+          </button>
+
           <div
             id="firebase-status-pill"
             class="firebase-pill is-checking"
@@ -235,9 +246,9 @@
       <!-- Rodapé Global -->
       <footer id="hub-footer" class="hub-footer">
         <div>
-          <strong>Hub Central DuGeekSP <span id="hub-footer-version">v.2.6</span></strong> — Arquitetura Modular Plug-and-Play (Cloud Firestore SDK v13.5.0)
+          <strong>Hub Central DuGeekSP <span id="hub-footer-version">v.2.7</span></strong> — Arquitetura Modular Plug-and-Play (Cloud Firestore SDK v13.5.0)
         </div>
-        <div id="footer-last-sync" class="font-mono">v.2.6 · Sincronizando...</div>
+        <div id="footer-last-sync" class="font-mono">v.2.7 · Sincronizando...</div>
       </footer>
 
       <!-- Botões Flutuantes (Upload + Nota Rápida) -->
@@ -266,7 +277,7 @@
     <!-- Container para modais independentes dos módulos -->
     <div id="hub-modal-mounts"></div>
 
-    <!-- Núcleo ES Modules (apenas caminhos relativos ./ com anti-cache v=2.6) -->
-    <script type="module" src="./core/hub-loader.js?v=2.6"></script>
+    <!-- Núcleo ES Modules (apenas caminhos relativos ./ com anti-cache v=2.7) -->
+    <script type="module" src="./core/hub-loader.js?v=2.7"></script>
   </body>
 </html>

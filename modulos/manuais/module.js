@@ -446,9 +446,20 @@ export async function mount(container, HubCore) {
     }
   });
 
+  HubCore.sharedManuals = local.manuals;
+
   HubCore.on('manuais:focus', () => {
     local.expanded = true;
     renderMain();
+  });
+
+  HubCore.on('manuais:open', (manualId) => {
+    local.expanded = true;
+    if (manualId) {
+      local.activeManualId = manualId;
+    }
+    renderMain();
+    renderModal();
   });
 
   HubCore.on('module:settings-changed', ({ moduleId, settings }) => {

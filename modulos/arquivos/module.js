@@ -330,6 +330,10 @@ export async function mount(container, HubCore) {
 
   HubCore.subscribeUtilityCollection(HubCore.COLLECTIONS.FILES, (rows) => {
     local.cloudFiles = rows.filter((r) => typeof r.name === 'string');
+    HubCore.sharedFiles = [
+      ...local.phpFiles.map((f) => ({ ...f, source: 'php' })),
+      ...local.cloudFiles.map((f) => ({ ...f, source: 'cloud' })),
+    ];
     if (local.open) renderModal();
   });
 
