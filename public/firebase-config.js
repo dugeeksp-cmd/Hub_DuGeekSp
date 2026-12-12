@@ -304,6 +304,7 @@ function parseSnapshotDocs(snapshot) {
     const data = snapDoc.data();
     if (snapDoc.id === 'config') {
       payload.categories = Array.isArray(data.categories) ? data.categories : undefined;
+      payload.layerOrder = Array.isArray(data.layerOrder) ? data.layerOrder : undefined;
       payload.ftpEndpointUrl = data.ftpEndpointUrl || '';
       payload.lastSyncAt = data.lastSyncAt || '';
     } else if (snapDoc.id === 'projects') {
@@ -338,6 +339,7 @@ export async function saveHubStateToFirestore(state) {
         doc(db, HUB_COLLECTION, 'config'),
         {
           categories: clean.categories || [],
+          layerOrder: Array.isArray(clean.layerOrder) ? clean.layerOrder : [],
           ftpEndpointUrl: clean.ftpEndpointUrl || '',
           lastSyncAt: clean.lastSyncAt || new Date().toLocaleString('pt-BR'),
           updatedAt: serverTimestamp(),

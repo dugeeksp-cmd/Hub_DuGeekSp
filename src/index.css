@@ -528,6 +528,13 @@ pre {
   border-color: #cbd5e1;
 }
 
+/* Bloqueio global de rolagem da página atrás de modais/gavetas abertas */
+html.modal-scroll-locked,
+body.modal-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
+
 /* Modal Responsivo de Perfil Técnico (Mobile-First Bottom Sheet -> Desktop Dialog) */
 .qg-modal-backdrop {
   position: fixed;
@@ -539,6 +546,8 @@ pre {
   align-items: flex-end;
   justify-content: center;
   padding: 10px;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 @media (min-width: 640px) {
@@ -552,6 +561,7 @@ pre {
   width: 100%;
   max-width: 700px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -562,6 +572,7 @@ pre {
 }
 
 .qg-modal-head {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -589,14 +600,19 @@ pre {
 }
 
 .qg-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px 18px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
 .qg-modal-footer {
+  flex-shrink: 0;
   padding: 14px 18px;
   border-top: 1px solid var(--border-hairline);
   background: var(--bg-surface);

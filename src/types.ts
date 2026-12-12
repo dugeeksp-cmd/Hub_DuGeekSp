@@ -92,11 +92,19 @@ export interface HubAuthSession {
   mode: 'google-preview' | 'google-firebase';
 }
 
+export type HubLayerId =
+  | 'workstations'
+  | 'favorites'
+  | 'projects'
+  | 'manuals'
+  | 'domains';
+
 export interface HubStatePayload {
   categories: ProjectCategory[];
   aiProjects: AiStudioProject[];
   domains: DomainEntry[];
   manuals?: ManualModule[];
+  layerOrder?: HubLayerId[];
   ftpEndpointUrl: string;
   lastSyncAt: string;
 }

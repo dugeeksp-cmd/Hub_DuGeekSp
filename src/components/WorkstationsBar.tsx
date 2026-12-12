@@ -451,7 +451,7 @@ export const WorkstationsBar: React.FC<WorkstationsBarProps> = ({
             if (e.target === e.currentTarget) setShowModal(false);
           }}
         >
-          <div className="qg-modal-card max-w-xl max-h-[92vh] flex flex-col">
+          <div className="qg-modal-card max-w-xl max-h-[90dvh] flex flex-col">
             <div className="qg-modal-head shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <BrowserBrandIcon browserKey={browserKey} className="w-7 h-7 shrink-0" />

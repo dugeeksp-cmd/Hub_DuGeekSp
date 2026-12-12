@@ -1,5 +1,12 @@
 import React from 'react';
-import { LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
+import {
+  LogOut,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+  Sun,
+} from 'lucide-react';
 import type { FirestoreSyncStatusPayload } from '../services/firebaseBridge';
 import type { HubAuthSession } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -10,6 +17,8 @@ interface TopBarProps {
   heartbeatFailed?: boolean;
   heartbeatChecking?: boolean;
   theme: 'light' | 'dark';
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
   onToggleTheme: () => void;
   onSignOut: () => void;
   onOpenHubMotherProfile: () => void;
@@ -21,6 +30,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   heartbeatFailed = false,
   heartbeatChecking = false,
   theme,
+  sidebarCollapsed,
+  onToggleSidebar,
   onToggleTheme,
   onSignOut,
   onOpenHubMotherProfile,
@@ -49,9 +60,25 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="inner-topbar">
-      {/* Esquerda: Logo + título + v.2 + subtítulo discreto */}
+      {/* Esquerda: Botão Sidebar Retrátil + Logo + título + v.2 + subtítulo discreto */}
       <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onToggleSidebar}
+          aria-expanded={!sidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+          title={sidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+          className="btn btn--secondary tactile min-h-[40px] min-w-[40px] px-2.5 shrink-0"
+        >
+          {sidebarCollapsed ? (
+            <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4 shrink-0" aria-hidden="true" />
+          )}
+        </button>
+
         <BrandLogo compact />
+
         <button
           type="button"
           onClick={onOpenHubMotherProfile}
@@ -63,7 +90,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
       </div>
 
-      {/* Direita (ordem exata): Indicador Firebase -> Botão Tema -> Admin Master -> Sair */}
+      {/* Direita: Indicador Firebase -> Botão Tema -> Admin Master -> Sair */}
       <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
         <span
           className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-full border text-[11px] font-bold shrink-0 ${pillBorderClass}`}

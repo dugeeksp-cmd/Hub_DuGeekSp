@@ -221,7 +221,7 @@ export const TechnicalVaultModal: React.FC<TechnicalVaultModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="qg-modal-card max-w-5xl max-h-[92vh] flex flex-col">
+      <div className="qg-modal-card max-w-5xl max-h-[90dvh] flex flex-col">
         <div className="qg-modal-head shrink-0">
           <div className="min-w-0">
             <h2 id="tech-vault-modal-title" className="qg-modal-title flex items-center gap-2">

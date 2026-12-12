@@ -455,7 +455,7 @@ export const UtilitiesNotesModal: React.FC<UtilitiesNotesModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="qg-modal-card max-w-3xl max-h-[92vh] flex flex-col">
+      <div className="qg-modal-card max-w-3xl max-h-[90dvh] flex flex-col">
         <div className="qg-modal-head shrink-0">
           <div className="min-w-0">
             <h2 id="utilities-notes-modal-title" className="qg-modal-title flex items-center gap-2">

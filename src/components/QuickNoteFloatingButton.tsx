@@ -308,7 +308,7 @@ export const QuickNoteFloatingButton: React.FC<QuickNoteFloatingButtonProps> = (
             </div>
           </div>
 
-          <div className="p-4 space-y-3">
+          <div className="p-4 space-y-3 max-h-[70dvh] overflow-y-auto overscroll-contain">
             {checking ? (
               <div className="flex items-center justify-center gap-2 py-5 text-xs font-semibold text-[#2563eb]">
                 <RefreshCw className="w-4 h-4 animate-spin" />

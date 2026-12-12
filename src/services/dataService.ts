@@ -12,6 +12,7 @@ import type {
   DomainEntry,
   FtpScanDomainItem,
   FtpScanResponse,
+  HubLayerId,
   HubStatePayload,
   ManualModule,
   ProjectCategory,
@@ -22,6 +23,31 @@ import {
   type FirestoreHeartbeatResult,
   type FirestoreSyncStatusPayload,
 } from './firebaseBridge';
+
+export const DEFAULT_LAYER_ORDER: HubLayerId[] = [
+  'workstations',
+  'favorites',
+  'projects',
+  'manuals',
+  'domains',
+];
+
+function normalizeLayerOrder(rawOrder: unknown): HubLayerId[] {
+  const validSet = new Set<HubLayerId>(DEFAULT_LAYER_ORDER);
+  const result: HubLayerId[] = [];
+  if (Array.isArray(rawOrder)) {
+    for (const item of rawOrder) {
+      if (typeof item === 'string' && validSet.has(item as HubLayerId)) {
+        const id = item as HubLayerId;
+        if (!result.includes(id)) result.push(id);
+      }
+    }
+  }
+  for (const defId of DEFAULT_LAYER_ORDER) {
+    if (!result.includes(defId)) result.push(defId);
+  }
+  return result;
+}
 
 const HUB_STATE_STORAGE_KEY = 'dugeeksp_hub_state_v4';
 
@@ -86,6 +112,7 @@ function createDefaultHubState(): HubStatePayload {
     aiProjects: DEFAULT_AI_STUDIO_PROJECTS,
     domains: DEFAULT_DOMAINS,
     manuals: LINUX_MANUAL_MODULES,
+    layerOrder: [...DEFAULT_LAYER_ORDER],
     ftpEndpointUrl: '',
     lastSyncAt: new Date().toLocaleString('pt-BR'),
   };
@@ -196,6 +223,7 @@ function normalizeHubState(raw: Partial<HubStatePayload> | null | undefined): Hu
         ? raw.domains
         : DEFAULT_DOMAINS,
     manuals,
+    layerOrder: normalizeLayerOrder(raw?.layerOrder),
     ftpEndpointUrl: raw?.ftpEndpointUrl || '',
     lastSyncAt: raw?.lastSyncAt || new Date().toLocaleString('pt-BR'),
   };
